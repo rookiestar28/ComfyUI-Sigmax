@@ -156,6 +156,11 @@ def test_profile_key_from_schema_requires_a_complete_schema() -> None:
 
 
 def test_builtin_registry_is_deterministic_exact_and_immutable() -> None:
+    from comfyui_sigmax.profiles.minimax_h3_pdd_image import (
+        MINIMAX_H3_IMAGE_COMFYUI_SIMPLE_SCHEMA,
+        MINIMAX_H3_IMAGE_OFFICIAL_SCHEMA,
+        P_IMAGE_OSS_OFFICIAL_SCHEMA,
+    )
     from comfyui_sigmax.profiles.qwen_native import (
         QWEN21_COMFY_NATIVE_PROFILE,
         QWEN21_DYNAMIC_PROFILE,
@@ -185,6 +190,9 @@ def test_builtin_registry_is_deterministic_exact_and_immutable() -> None:
         ProfileKey.from_schema(LUMINA2_SCHEMA),
         ProfileKey.from_schema(MINIMAX_H3_BASE_FL2VA_SCHEMA),
         ProfileKey.from_schema(MINIMAX_H3_BASE_REF2VA_SCHEMA),
+        ProfileKey.from_schema(MINIMAX_H3_IMAGE_COMFYUI_SIMPLE_SCHEMA),
+        ProfileKey.from_schema(MINIMAX_H3_IMAGE_OFFICIAL_SCHEMA),
+        ProfileKey.from_schema(P_IMAGE_OSS_OFFICIAL_SCHEMA),
         ProfileKey.from_schema(QWEN_IMAGE_COMFY_FIXED_SCHEMA),
         ProfileKey.from_schema(QWEN_ORIGINAL_NATIVE_PROFILE.schema),
         ProfileKey.from_schema(QWEN_IMAGE_DIFFUSERS_DYNAMIC_SCHEMA),
@@ -245,8 +253,8 @@ def test_external_registration_returns_a_new_canonical_snapshot() -> None:
     entry = updated.resolve(ProfileKey.from_schema(schema))
 
     assert updated is not registry
-    assert len(registry.entries) == 50
-    assert len(updated.entries) == 51
+    assert len(registry.entries) == 53
+    assert len(updated.entries) == 54
     assert entry.origin is ProfileOrigin.EXTERNAL
     assert entry.schema is schema
     assert entry.inheritance == _turbo_inheritance()

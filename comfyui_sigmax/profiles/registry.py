@@ -298,6 +298,11 @@ def builtin_profile_registry() -> ProfileRegistry:
         MINIMAX_H3_BASE_FL2VA_SCHEMA,
         MINIMAX_H3_BASE_REF2VA_SCHEMA,
     )
+    from comfyui_sigmax.profiles.minimax_h3_pdd_image import (
+        MINIMAX_H3_IMAGE_COMFYUI_SIMPLE_SCHEMA,
+        MINIMAX_H3_IMAGE_OFFICIAL_SCHEMA,
+        P_IMAGE_OSS_OFFICIAL_SCHEMA,
+    )
     from comfyui_sigmax.profiles.qwen_image import (
         QWEN_IMAGE_COMFY_FIXED_SCHEMA,
         QWEN_IMAGE_DIFFUSERS_DYNAMIC_SCHEMA,
@@ -352,6 +357,9 @@ def builtin_profile_registry() -> ProfileRegistry:
                     _builtin_entry(LUMINA2_SCHEMA),
                     _builtin_entry(MINIMAX_H3_BASE_FL2VA_SCHEMA),
                     _builtin_entry(MINIMAX_H3_BASE_REF2VA_SCHEMA),
+                    _builtin_entry(MINIMAX_H3_IMAGE_COMFYUI_SIMPLE_SCHEMA),
+                    _builtin_entry(MINIMAX_H3_IMAGE_OFFICIAL_SCHEMA),
+                    _builtin_entry(P_IMAGE_OSS_OFFICIAL_SCHEMA),
                     _builtin_entry(LTX2_19B_DISTILLED_STAGE1_PROFILE.schema),
                     _builtin_entry(LTX2_19B_DISTILLED_STAGE2_PROFILE.schema),
                     _builtin_entry(LTX2_19B_PROFILE.schema),

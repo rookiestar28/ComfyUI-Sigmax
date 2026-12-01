@@ -187,16 +187,16 @@ def test_m6_14_supported_host_source_matrix_is_exact_and_gpl_scoped() -> None:
     [
         (
             "0.30.0",
-            "eac87e4d9c00e44e493a8c58d8acdbf247cb6ce9a61a44651aea59333ba700a2",
-        ),  # pragma: allowlist secret
+            "eac87e4d9c00e44e493a8c58d8acdbf247cb6ce9a61a44651aea59333ba700a2",  # pragma: allowlist secret
+        ),
         (
             "0.32.0",
-            "08c90bc6c8ac20921fef09c48030c1d1bc94ae8bf1a64299689c18d9fa8b3dd1",
-        ),  # pragma: allowlist secret
+            "08c90bc6c8ac20921fef09c48030c1d1bc94ae8bf1a64299689c18d9fa8b3dd1",  # pragma: allowlist secret
+        ),
         (
             "0.39.0",
-            "7071a193ab6e2ebe968e0a7ab44af2fda3fc479cd317ff7d1d646458e8aec2db",
-        ),  # pragma: allowlist secret
+            "7071a193ab6e2ebe968e0a7ab44af2fda3fc479cd317ff7d1d646458e8aec2db",  # pragma: allowlist secret
+        ),
     ],
 )
 def test_existing_native_result_fingerprints_survive_host_expansion(

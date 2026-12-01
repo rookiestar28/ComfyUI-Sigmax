@@ -274,13 +274,13 @@ def build_pdd_image_schedule(
 
 
 _H3_REPO = "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"
-_H3_REVISION = "8ced60068623def5b74b4d10558117cb61d6482d"
+_H3_REVISION = "8ced60068623def5b74b4d10558117cb61d6482d"  # pragma: allowlist secret
 _P_IMAGE_REPO = "https://huggingface.co/PrunaAI/P-Image-OSS"
-_P_IMAGE_REVISION = "e6030847022639fea1ca0a52cf7f945ba5ae8d07"
+_P_IMAGE_REVISION = "e6030847022639fea1ca0a52cf7f945ba5ae8d07"  # pragma: allowlist secret
 _COMFYUI_REPO = "https://github.com/Comfy-Org/ComfyUI"
-_COMFYUI_REVISION = "3b9177116cf537d4b31b5d09662743767dc60fa6"
+_COMFYUI_REVISION = "3b9177116cf537d4b31b5d09662743767dc60fa6"  # pragma: allowlist secret
 _DIFFUSERS_REPO = "https://github.com/huggingface/diffusers"
-_DIFFUSERS_REVISION = "facc812ea3c686f9a3d5d0503a4650d3ed0ff432"
+_DIFFUSERS_REVISION = "facc812ea3c686f9a3d5d0503a4650d3ed0ff432"  # pragma: allowlist secret
 
 _H3_SOURCE = SoftwareSourceProvenance(
     record_version="1",

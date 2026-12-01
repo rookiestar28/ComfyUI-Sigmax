@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import importlib
 import struct
+from typing import Any, cast
 
 import pytest
 from comfyui_sigmax.core import EvidenceLevel, SigmaDomain, SliceSpec
-from comfyui_sigmax.core.fingerprints import numerical_fingerprint
+from comfyui_sigmax.core.fingerprints import FloatPrecision, numerical_fingerprint
+from comfyui_sigmax.profiles import minimax_h3_pdd_image as pdd
 from comfyui_sigmax.profiles.minimax_h3 import MiniMaxH3Variant, build_minimax_h3_schedule
 from comfyui_sigmax.profiles.registry import builtin_profile_registry
 
@@ -43,13 +44,7 @@ _P_IMAGE_ID = "p_image_oss.official_grid8"
 
 
 def _single(value: float) -> float:
-    return struct.unpack(">f", struct.pack(">f", value))[0]
-
-
-@pytest.fixture
-def pdd():
-    # Resolve inside cases so the unchanged video control runs before the new module exists.
-    return importlib.import_module("comfyui_sigmax.profiles.minimax_h3_pdd_image")
+    return float(struct.unpack(">f", struct.pack(">f", value))[0])
 
 
 @pytest.mark.parity
@@ -69,7 +64,9 @@ def pdd():
         (_P_IMAGE_ID, "float32", tuple(map(_single, _P_IMAGE)), EvidenceLevel.OFFICIAL),
     ],
 )
-def test_fixed_grid_parity(pdd, profile_id, precision, expected, evidence):
+def test_fixed_grid_parity(
+    profile_id: str, precision: FloatPrecision, expected: tuple[float, ...], evidence: EvidenceLevel
+) -> None:
     profile = pdd.PDDImageProfileId(profile_id)
     result = pdd.build_pdd_image_schedule(
         profile=profile, steps=len(expected) - 1, precision=precision
@@ -91,7 +88,7 @@ def test_fixed_grid_parity(pdd, profile_id, precision, expected, evidence):
     )
 
 
-def test_registry_adds_three_versioned_full_grid_profiles_with_distinct_host_lane(pdd):
+def test_registry_adds_three_versioned_full_grid_profiles_with_distinct_host_lane() -> None:
     expected = {_OFFICIAL_ID, _HOST_ID, _P_IMAGE_ID}
     profiles = {
         entry.schema.profile_id: entry.schema
@@ -133,10 +130,10 @@ def test_registry_adds_three_versioned_full_grid_profiles_with_distinct_host_lan
         ({"already_shifted": 0}, "shift"),
     ],
 )
-def test_build_rejects_outside_fixed_grid_contract(pdd, updates, reason):
+def test_build_rejects_outside_fixed_grid_contract(updates: dict[str, object], reason: str) -> None:
     args = {"profile": pdd.PDDImageProfileId(_OFFICIAL_ID), "steps": 6} | updates
     with pytest.raises(pdd.PDDImageContractError) as error:
-        pdd.build_pdd_image_schedule(**args)
+        pdd.build_pdd_image_schedule(**cast(Any, args))
     assert error.value.reason is pdd.PDDImageReason(reason)
 
 
@@ -158,19 +155,19 @@ def test_build_rejects_outside_fixed_grid_contract(pdd, updates, reason):
         (_HOST_FLOAT32, "grid_mismatch"),
     ],
 )
-def test_checkpoint_grid_rejects_invalid_evidence(pdd, grid, reason):
+def test_checkpoint_grid_rejects_invalid_evidence(grid: object, reason: str) -> None:
     with pytest.raises(pdd.PDDImageContractError) as error:
         pdd.validate_pdd_grid(grid, pdd.PDDImageProfileId(_HOST_ID))
     assert error.value.reason is pdd.PDDImageReason(reason)
 
 
-def test_checkpoint_grid_rejects_object_hooks_without_calling_them(pdd):
-    class CustomList(list):
-        def __len__(self):
+def test_checkpoint_grid_rejects_object_hooks_without_calling_them() -> None:
+    class CustomList(list[float]):
+        def __len__(self) -> int:
             raise AssertionError("metadata length hook must stay inactive")
 
     class CustomFloat(float):
-        def __float__(self):
+        def __float__(self) -> float:
             raise AssertionError("metadata conversion hook must stay inactive")
 
     profile = pdd.PDDImageProfileId(_OFFICIAL_ID)
@@ -180,7 +177,7 @@ def test_checkpoint_grid_rejects_object_hooks_without_calling_them(pdd):
         assert error.value.reason is pdd.PDDImageReason.GRID_VALUES
 
 
-def test_checkpoint_grid_uses_publisher_values_for_both_h3_lanes(pdd):
+def test_checkpoint_grid_uses_publisher_values_for_both_h3_lanes() -> None:
     for profile_id, expected in ((_HOST_ID, _H3), (_OFFICIAL_ID, _H3), (_P_IMAGE_ID, _P_IMAGE)):
         candidate = list(expected)
         candidate[1] += 5e-8
@@ -192,7 +189,9 @@ def test_checkpoint_grid_uses_publisher_values_for_both_h3_lanes(pdd):
 @pytest.mark.parity
 @pytest.mark.parametrize("variant", list(MiniMaxH3Variant))
 @pytest.mark.parametrize("precision", ["float64", "float32"])
-def test_h3_video_endpoint_grid_is_dyadic_subset_but_keeps_nondivisor_boundary(variant, precision):
+def test_h3_video_endpoint_grid_is_dyadic_subset_but_keeps_nondivisor_boundary(
+    variant: MiniMaxH3Variant, precision: FloatPrecision
+) -> None:
     # Independent ComfyUI 0.47.0 pdd_grid calculation. Binary dyadic indices keep
     # the numerator and denominator exact up to the final division at both precisions.
     grid = tuple(12 * (k / 32) / (1 + 11 * (k / 32)) for k in range(32, -1, -1))

@@ -239,8 +239,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     expected_revision = _HOSTS.get(args.host_version)
     if expected_revision is None or args.expected_revision != expected_revision:
         raise ScheduleContractError("Qwen host requires an exact qualified source/version pair")
-    if args.include_qwen21 and args.host_version != "0.39.0":
-        raise ScheduleContractError("Qwen 2.1 requires the qualified current 0.39 host")
+    # Keep this gate after exact source/version validation; 0.30 supports original Qwen only.
+    if args.include_qwen21 and args.host_version not in {"0.39.0", "0.47.0"}:
+        raise ScheduleContractError("Qwen 2.1 requires exact qualified ComfyUI 0.39.0 or 0.47.0")
     if not (source / "main.py").is_file() or not python.is_file():
         raise ScheduleContractError("Qwen host source/interpreter is missing")
     if host._git_revision(source) != expected_revision:

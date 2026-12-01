@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import struct
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -153,9 +155,6 @@ def test_dynamic_receipt_rejects_framework_execution_claim() -> None:
 
 
 def test_qwen21_opt_in_rejects_the_known_good_original_only_host() -> None:
-    import sys
-    from pathlib import Path
-
     args = argparse.Namespace(
         comfyui_root=str(Path(__file__).resolve().parents[1]),
         host_python=sys.executable,
@@ -164,4 +163,29 @@ def test_qwen21_opt_in_rejects_the_known_good_original_only_host() -> None:
         include_qwen21=True,
     )
     with pytest.raises(ScheduleContractError, match=r"2\.1 requires"):
+        run(args)
+
+
+@pytest.mark.parametrize(
+    ("host_version", "expected_revision"),
+    [
+        ("0.39.0", "87c32827017c50c6a629da941439015b4ad656e6"),  # pragma: allowlist secret
+        ("0.47.0", "3b9177116cf537d4b31b5d09662743767dc60fa6"),  # pragma: allowlist secret
+    ],
+)
+def test_qwen21_opt_in_reaches_environment_check_for_exact_host_pairs(
+    tmp_path: Path, host_version: str, expected_revision: str
+) -> None:
+    args = argparse.Namespace(
+        comfyui_root=str(tmp_path),
+        host_python=sys.executable,
+        host_version=host_version,
+        expected_revision=expected_revision,
+        include_qwen21=True,
+    )
+    with pytest.raises(ScheduleContractError, match="source/interpreter is missing"):
+        run(args)
+
+    args.expected_revision = "0" * 40
+    with pytest.raises(ScheduleContractError, match="exact qualified source/version pair"):
         run(args)

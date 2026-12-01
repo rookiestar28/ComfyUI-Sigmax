@@ -36,6 +36,7 @@ from scripts import run_comfyui_e2e as host  # noqa: E402
 
 _HOSTS = {
     "0.39.0": "87c32827017c50c6a629da941439015b4ad656e6",  # pragma: allowlist secret
+    "0.47.0": "3b9177116cf537d4b31b5d09662743767dc60fa6",  # pragma: allowlist secret
     "0.30.0": "14b05228cef127ce529bc0c08660770d4af3e9a8",  # pragma: allowlist secret
 }
 

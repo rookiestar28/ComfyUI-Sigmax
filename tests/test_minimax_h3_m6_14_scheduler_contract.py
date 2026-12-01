@@ -160,6 +160,11 @@ def test_m6_14_supported_host_source_matrix_is_exact_and_gpl_scoped() -> None:
             "87c32827017c50c6a629da941439015b4ad656e6",  # pragma: allowlist secret
             "supplied_current",
         ),
+        (
+            "0.47.0",
+            "3b9177116cf537d4b31b5d09662743767dc60fa6",  # pragma: allowlist secret
+            "supplied_current",
+        ),
     ]
     for host in hosts:
         assert host.scheduler_names == module.MINIMAX_H3_NATIVE_SCHEDULERS
@@ -173,7 +178,73 @@ def test_m6_14_supported_host_source_matrix_is_exact_and_gpl_scoped() -> None:
         "model_sampling_discrete_flow_h3_v030",
         "model_sampling_av_v032",
         "model_sampling_av_v032",
+        "model_sampling_av_v032",
     ]
+
+
+@pytest.mark.parametrize(
+    ("version", "digest"),
+    [
+        (
+            "0.30.0",
+            "eac87e4d9c00e44e493a8c58d8acdbf247cb6ce9a61a44651aea59333ba700a2",
+        ),  # pragma: allowlist secret
+        (
+            "0.32.0",
+            "08c90bc6c8ac20921fef09c48030c1d1bc94ae8bf1a64299689c18d9fa8b3dd1",
+        ),  # pragma: allowlist secret
+        (
+            "0.39.0",
+            "7071a193ab6e2ebe968e0a7ab44af2fda3fc479cd317ff7d1d646458e8aec2db",
+        ),  # pragma: allowlist secret
+    ],
+)
+def test_existing_native_result_fingerprints_survive_host_expansion(
+    version: str, digest: str
+) -> None:
+    module = _module()
+    host = next(host for host in module.MINIMAX_H3_SCHEDULER_HOSTS if host.version == version)
+    evidence = module.MiniMaxH3ModelSamplingEvidence(
+        family_id="minimax_h3",
+        task="fl2va",
+        is_model_sampling_av=version != "0.30.0",
+        video_shift=12.0,
+        audio_shift=3.0,
+        already_shifted=True,
+        sampling_api=host.sampling_api,
+    )
+    qualification = module.qualify_minimax_h3_scheduler_request(
+        scheduler="simple",
+        steps=4,
+        model_sampling=evidence,
+        host_revision=host.revision,
+        available_handlers=host.scheduler_names,
+    )
+    result = module.validate_minimax_h3_scheduler_result(
+        qualification=qualification,
+        raw_sigmas=(0.95, 0.8, 0.6, 0.4, 0.2, 0.0),
+        dtype="float32",
+        start_step=1,
+        end_step=3,
+    )
+    assert result.output_fingerprint == f"sha256:{digest}"
+    assert result.contract_fingerprint == module.minimax_h3_scheduler_contract_fingerprint()
+
+
+def test_existing_pure_result_fingerprint_survives_host_expansion() -> None:
+    module = _module()
+    qualification = module.qualify_minimax_h3_scheduler_request(scheduler="h3_endpoint", steps=4)
+    result = module.validate_minimax_h3_scheduler_result(
+        qualification=qualification,
+        raw_sigmas=(1.0, 0.75, 0.5, 0.25, 0.0),
+        dtype="float32",
+    )
+    assert (
+        result.output_fingerprint
+        == (
+            "sha256:deb0ba26de994272ebe9eea2f110afc8c705f65738588cb9a0bf3b9e16e23e75"  # pragma: allowlist secret
+        )
+    )
 
 
 def test_m6_14_sampling_api_must_match_the_exact_host_revision() -> None:

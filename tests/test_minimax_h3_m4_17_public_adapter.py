@@ -30,6 +30,10 @@ class _MiniMaxH3Config:
     unet_config: ClassVar[dict[str, str]] = {"image_model": "minimax_h3"}
 
 
+class _MiniMaxH3ImageConfig(_MiniMaxH3Config):
+    unet_config: ClassVar[dict[str, str]] = {"image_model": "minimax_h3_image"}
+
+
 class _ModelSamplingDiscreteFlow:
     pass
 
@@ -203,11 +207,18 @@ def test_native_adapter_delegates_once_and_mirrors_basic_scheduler_tail(
     assert result.validation.output_fingerprint.startswith("sha256:")
 
 
+@pytest.mark.parametrize(
+    ("version", "revision"),
+    [
+        ("0.39.0", "87c32827017c50c6a629da941439015b4ad656e6"),  # pragma: allowlist secret
+        ("0.47.0", "3b9177116cf537d4b31b5d09662743767dc60fa6"),  # pragma: allowlist secret
+    ],
+)
 @pytest.mark.parametrize("scheduler", MINIMAX_H3_NATIVE_SCHEDULERS)
-def test_current_039_host_delegates_without_a_second_shift(
-    monkeypatch: pytest.MonkeyPatch, scheduler: str
+def test_av_host_delegates_without_a_second_shift(
+    monkeypatch: pytest.MonkeyPatch, scheduler: str, version: str, revision: str
 ) -> None:
-    calls = _install_host_modules(monkeypatch, version="0.39.0")
+    calls = _install_host_modules(monkeypatch, version=version)
     model = _Model(
         transformer_options={
             "minimax_h3_sigma_shift_video": 12.0,
@@ -227,13 +238,37 @@ def test_current_039_host_delegates_without_a_second_shift(
     assert isinstance(model._sampling, _Sampling)
     assert model._sampling.shift == 12.0
     assert model._sampling.audio_shift == 3.0
-    assert result.host_version == "0.39.0"
-    assert result.qualified_host_revision == (
-        "87c32827017c50c6a629da941439015b4ad656e6"  # pragma: allowlist secret
-    )
+    assert result.host_version == version
+    assert result.qualified_host_revision == revision
+    assert result.validation.basic_scheduler_sigmas == (0.8, 0.6, 0.4, 0.2, 0.0)
     assert result.validation.output_sigmas == (0.6, 0.4, 0.2)
     assert result.validation.sampling_api is not None
     assert result.validation.sampling_api.value == "model_sampling_av_v032"
+
+
+@pytest.mark.parametrize(
+    ("sampling", "reason"),
+    [
+        (_LegacySampling, "MODEL_SAMPLING_NOT_AV"),
+        (_Sampling, "MODEL_FAMILY_MISMATCH"),
+    ],
+)
+def test_047_host_rejects_h3_image_before_dispatch(
+    monkeypatch: pytest.MonkeyPatch, sampling: type, reason: str
+) -> None:
+    calls = _install_host_modules(monkeypatch, version="0.47.0")
+    with pytest.raises(MiniMaxH3SchedulerContractError) as exc:
+        adapter.build_minimax_h3_native_schedule(
+            model=_Model(sampling=sampling(), config=_MiniMaxH3ImageConfig()),
+            scheduler="simple",
+            variant="H3 Base FL2VA",
+            steps=4,
+            start_step=0,
+            end_step=-1,
+            recipe_id=None,
+        )
+    assert _reason(exc) == reason
+    assert not calls
 
 
 def test_legacy_host_accepts_discrete_flow_only_with_complete_shift_markers(

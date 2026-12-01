@@ -451,12 +451,19 @@ def _schedule_fingerprint(
         if contract.owner is MiniMaxH3SchedulerOwner.SIGMAX_PURE
         else qualification.host_revision
     )
+    # IMPORTANT: extending host qualification must not rename accepted schedule results.
+    # Existing host revisions and the pure lane retain their original hash preimage.
+    result_contract_fingerprint = (
+        _PRE_047_RESULT_CONTRACT_FINGERPRINT
+        if qualification.host_revision in _PRE_047_RESULT_HOST_REVISIONS
+        else qualification.contract_fingerprint
+    )
     projection = {
         "additional_shift_allowed": qualification.additional_shift_allowed,
         "audio_shift": float_to_ieee_hex(qualification.expected_audio_shift, "float64"),
         "basic_scheduler_count": len(normalized),
         "basic_scheduler_tail": contract.basic_scheduler_tail,
-        "contract_fingerprint": qualification.contract_fingerprint,
+        "contract_fingerprint": result_contract_fingerprint,
         "count_policy": contract.count_policy.value,
         "domain": SigmaDomain.UNIT_FLOW.value,
         "end_step": end_step,
@@ -755,6 +762,10 @@ def validate_minimax_h3_scheduler_result(
 def serialize_minimax_h3_scheduler_contract() -> dict[str, object]:
     """Return a deterministic public-safe projection for review and future adapter tests."""
 
+    return _scheduler_contract_projection(MINIMAX_H3_SCHEDULER_HOSTS)
+
+
+def _scheduler_contract_projection(hosts: tuple[MiniMaxH3SchedulerHost, ...]) -> dict[str, object]:
     return {
         "schema_id": MINIMAX_H3_SCHEDULER_CONTRACT_SCHEMA_ID,
         "schema_version": MINIMAX_H3_SCHEDULER_CONTRACT_SCHEMA_VERSION,
@@ -839,7 +850,7 @@ def serialize_minimax_h3_scheduler_contract() -> dict[str, object]:
                 "url": host.url,
                 "version": host.version,
             }
-            for host in MINIMAX_H3_SCHEDULER_HOSTS
+            for host in hosts
         ],
         "recipes": [
             {
@@ -859,8 +870,12 @@ def serialize_minimax_h3_scheduler_contract() -> dict[str, object]:
 def minimax_h3_scheduler_contract_fingerprint() -> str:
     """Fingerprint the complete frozen contract projection."""
 
+    return _scheduler_contract_fingerprint(MINIMAX_H3_SCHEDULER_HOSTS)
+
+
+def _scheduler_contract_fingerprint(hosts: tuple[MiniMaxH3SchedulerHost, ...]) -> str:
     encoded = json.dumps(
-        serialize_minimax_h3_scheduler_contract(),
+        _scheduler_contract_projection(hosts),
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
@@ -901,7 +916,7 @@ MINIMAX_H3_SCHEDULER_CONTRACTS: Final = (
 )
 _CONTRACTS_BY_NAME: Final = {contract.name: contract for contract in MINIMAX_H3_SCHEDULER_CONTRACTS}
 
-MINIMAX_H3_SCHEDULER_HOSTS: Final = (
+_PRE_047_SCHEDULER_HOSTS: Final = (
     MiniMaxH3SchedulerHost(
         version="0.30.0",
         revision="14b05228cef127ce529bc0c08660770d4af3e9a8",  # pragma: allowlist secret
@@ -950,7 +965,28 @@ MINIMAX_H3_SCHEDULER_HOSTS: Final = (
         ),
     ),
 )
+MINIMAX_H3_SCHEDULER_HOSTS: Final = (
+    *_PRE_047_SCHEDULER_HOSTS,
+    MiniMaxH3SchedulerHost(
+        version="0.47.0",
+        revision="3b9177116cf537d4b31b5d09662743767dc60fa6",  # pragma: allowlist secret
+        role=MiniMaxH3SchedulerHostRole.SUPPLIED_CURRENT,
+        sampling_api=MiniMaxH3SamplingAPI.AUDIO_VIDEO_V032,
+        scheduler_names=MINIMAX_H3_NATIVE_SCHEDULERS,
+        license_id="GPL-3.0-only",
+        delegation_only=True,
+        url="https://github.com/Comfy-Org/ComfyUI",
+        source_locators=(
+            "comfy/model_sampling.py",
+            "comfy/samplers.py",
+            "comfy_extras/nodes_minimax_h3.py",
+        ),
+    ),
+)
 _HOSTS_BY_REVISION: Final = {host.revision: host for host in MINIMAX_H3_SCHEDULER_HOSTS}
+_PRE_047_RESULT_HOST_REVISIONS: Final = frozenset(
+    (None, *(host.revision for host in _PRE_047_SCHEDULER_HOSTS))
+)
 
 MINIMAX_H3_SCHEDULER_RECIPES: Final = tuple(
     MiniMaxH3SchedulerRecipe(
@@ -963,6 +999,9 @@ MINIMAX_H3_SCHEDULER_RECIPES: Final = tuple(
     for recipe in MINIMAX_H3_ACCELERATION_RECIPES
 )
 _RECIPES_BY_ID: Final = {recipe.recipe_id: recipe for recipe in MINIMAX_H3_SCHEDULER_RECIPES}
+_PRE_047_RESULT_CONTRACT_FINGERPRINT: Final = _scheduler_contract_fingerprint(
+    _PRE_047_SCHEDULER_HOSTS
+)
 
 
 __all__ = [

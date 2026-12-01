@@ -193,7 +193,7 @@ def _matrix_history(
         ("turbo.fl2va.h3.fl2va.lightx2v-turbo-8-v1.0-544p.kl_optimal.s8.full"),
     ],
 )
-@pytest.mark.parametrize("host_version", ["0.30.0", "0.32.0", "0.39.0"])
+@pytest.mark.parametrize("host_version", ["0.30.0", "0.32.0", "0.39.0", "0.47.0"])
 def test_m7_15_history_verifier_returns_full_numerical_case_evidence(
     case_id: str, host_version: str
 ) -> None:

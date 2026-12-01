@@ -1140,6 +1140,7 @@ class MiniMaxH3NativeScheduleProbe:
                 "0.30.0": "model_sampling_discrete_flow_h3_v030",
                 "0.32.0": "model_sampling_av_v032",
                 "0.39.0": "model_sampling_av_v032",
+                "0.47.0": "model_sampling_av_v032",
             }.get(host_version)
             if isinstance(host_version, str)
             else None

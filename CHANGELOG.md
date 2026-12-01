@@ -109,6 +109,10 @@ tracked independently from the frozen profile-schema version.
 
 ### Changed
 
+- Qualified the unreleased tree on exact ComfyUI 0.47.0 for model-free Windows CPU node
+  registration, general schedule and Krea 2 conditioning workflows, all nine MiniMax H3 AV
+  native scheduler choices, and both Qwen Image nodes. The existing exact host pins and
+  versioned schedule behavior are retained.
 - Finalized the unreleased `Sigmax.MiniMaxH3SigmaScheduler` input contract by removing the
   user-visible `already_shifted` option. H3 schedules always enter through the unshifted input
   path, while the pure core retains its fail-closed double-shift guard. Workflows saved from an

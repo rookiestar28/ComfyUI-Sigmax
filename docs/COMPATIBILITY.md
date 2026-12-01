@@ -1,8 +1,8 @@
 # Compatibility
 
-This page summarizes the supported user-facing boundary for ComfyUI-Sigmax 1.1.3, with the tagged
-1.0.0 baseline and later additions distinguished below. Historical workflow fixtures retain their
-original package and host versions; the current release version does not requalify those subjects.
+This page records the user-facing boundary of ComfyUI-Sigmax 1.1.3 and identifies new checks
+from the unreleased development tree. The tagged 1.0.0 baseline and historical workflow
+fixtures retain their original package and host versions.
 
 ## Environment
 
@@ -11,16 +11,22 @@ original package and host versions; the current release version does not requali
 | Python | 3.10 or newer |
 | ComfyUI package requirement | 0.29.0 or newer |
 | General validated host baseline | ComfyUI 0.29.0 (pinned known-good lane) |
-| Current Wan qualification lane | ComfyUI 0.32.0 on Windows (model-free H1/H2 registration, schema, schedule, and metadata checks) |
-| MiniMax H3 qualified host roles | Exact ComfyUI 0.30.0, 0.32.0 and 0.39.0 with upstream H3 nodes; 0.39.0 and known-good 0.30.0 have current first/repeat model-free matrix evidence, with prior 0.32.0 qualification retained |
+| ComfyUI host checked by the unreleased tree | Exact ComfyUI 0.47.0 on Windows CPU: node registration, model-free schedule and conditioning workflows, MiniMax H3 AV native schedulers, and both Qwen Image nodes |
+| Prior Wan qualification lane | ComfyUI 0.32.0 on Windows (model-free H1/H2 registration, schema, schedule, and metadata checks) |
+| MiniMax H3 AV qualified host roles | Exact 0.47.0 and known-good 0.30.0 have first/repeat model-free matrix evidence for all nine native schedulers. Prior qualification on 0.32.0 and 0.39.0 is retained. |
+| Qwen Image qualified host roles | Original Qwen Image on exact 0.47.0, 0.39.0 and 0.30.0. Qwen Image 2.1 native and dynamic modes on exact 0.47.0 and 0.39.0. All are model-free Windows CPU checks. |
 | Operating systems covered by project gates | Windows and Linux/WSL |
 | Mandatory additional Python packages | None |
 | Host runtime dependency policy | Record the selected host's compatible package versions; current ComfyUI-recommended `comfy-aimdo` versions (including 0.4.13) are accepted without an exact-version gate |
 
 A newer ComfyUI version may work, but is not automatically promoted to the validated host baseline; reproduce workflows on that baseline first after an update.
 
-The current ComfyUI 0.32.0 lane is limited to model-free Wan qualification and does not establish
-real-model execution or video-quality parity.
+The 0.47.0 checks use the exact [ComfyUI source revision](https://github.com/Comfy-Org/ComfyUI/tree/3b9177116cf537d4b31b5d09662743767dc60fa6)
+and its required `comfyui-frontend-package` 1.59.15. Separate inspection of frontend 1.61.11+35
+source and Node.js policy tests cover the widget and workbench logic. These checks cover loaded
+graph hooks, JavaScript policy, and loopback API workflows using synthetic CPU fixtures.
+Model inference, image and video quality, and rendered browser behavior are outside the scope
+of this qualification.
 
 ## Supported model profiles
 
@@ -32,7 +38,7 @@ real-model execution or video-quality parity.
 | Z-Image Turbo | Fixed-ratio external sigma schedule, 8-step official recipe | Select `Turbo` explicitly |
 | FLUX.1-schnell | Unshifted external sigma schedule, 1-4 steps | Use the dedicated FLUX.1-schnell node |
 | Original Qwen Image | Explicit `Comfy Native`: exponential mu 1.15, simple 10000 table; preserved legacy direct-ratio fixed and packed-token dynamic choices | Use `Sigmax.QwenImageSigmaScheduler`; old default/order/values remain; migrate explicitly and do not shift external sigmas again |
-| Qwen Image 2.1 | Separate native mu 0.69/25-step and dynamic 40-step profiles, true CFG 1; dynamic target-only VAE16 tokens, aligned32 dimensions, unclamped affine shift and terminal stretch .02 | Use `Sigmax.QwenImage21SigmaScheduler`; explicit Dimensions or Target Tokens authority; current 0.39 model-free host/golden scope; publisher Qwen Research model-use license applies separately |
+| Qwen Image 2.1 | Separate native mu 0.69/25-step and dynamic 40-step profiles, true CFG 1; dynamic target-only VAE16 tokens, aligned32 dimensions, unclamped affine shift and terminal stretch .02 | Use `Sigmax.QwenImage21SigmaScheduler`; explicit Dimensions or Target Tokens authority; model-free validation on the exact hosts listed above; publisher Qwen Research model-use license applies separately |
 | Original Stable Diffusion 3 | Original SD3 Medium T2I only; explicit publisher-reference `1.0` or ComfyUI/Diffusers fixed `3.0` shift | Use `Sigmax.SD3SigmaScheduler`; select the source mode explicitly |
 | Original AuraFlow v0.2 | Fixed unit-flow `1.73` ratio shift, original 50-step recipe | Use `Sigmax.AuraFlowSigmaScheduler`; select `Official Fixed (1.73)` explicitly |
 | Lumina-Image 2.0 | Fixed unit-flow `6.0` ratio shift, original 50-step recipe | Use `Sigmax.Lumina2SigmaScheduler`; select `Official Fixed (6.0)` explicitly |
@@ -87,14 +93,13 @@ The same node now exposes a BasicScheduler-style selector with the fixed order `
 path. The other nine values delegate to the installed ComfyUI scheduler using a validated,
 already-shifted H3 model and are explicitly experimental. This support means that the dispatch
 path is executable; it is not an official MiniMax recommendation and makes no image-quality,
-speed, memory, NFE, or acceleration claim. Full cross-host validation of every native choice is a
-completed development check on the exact 0.30.0, 0.32.0 and 0.39.0 host roles; this remains
-functional experimental evidence, not a quality recommendation. The 0.39.0 source pin is
-`87c32827017c50c6a629da941439015b4ad656e6`; unqualified versions remain rejected. Its unchanged
-ModelSamplingAV API retains the `model_sampling_av_v032` generation identifier while receipts
-report the actual 0.39.0 host. Its required frontend package is 1.55.14. Inspection of frontend
-1.57.0 source and the deterministic JS policy tests do not establish rendered-browser validation
-of frontend 1.57.0.
+speed, memory, NFE, or acceleration claim. On exact ComfyUI 0.47.0 and 0.30.0, all nine
+choices matched the host's native scheduler in CPU float32 checks. Earlier exact 0.32.0 and
+0.39.0 qualification is retained. The 0.39.0 source pin is
+`87c32827017c50c6a629da941439015b4ad656e6` with frontend package 1.55.14 and a separate
+1.57.0 frontend source and JavaScript policy check. Exact 0.47.0 uses the same AV sampling
+generation identifier, `model_sampling_av_v032`, while receipts identify the actual host revision.
+The native AV branch rejects unqualified host versions and the separate H3 Image sampling path.
 
 The optional `turbo` selector exposes four source-qualified community recipes: 544p FL2VA at 4 or
 8 NFE, 768p FL2VA at 4 NFE, and 544p Ref2VA at 4 NFE. The 544p recipes use video/audio shifts

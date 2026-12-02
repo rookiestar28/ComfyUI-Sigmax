@@ -158,6 +158,46 @@ class QualityConfigurationTests(unittest.TestCase):
                 key=lambda row: row["hashed_secret"],
             ),
         )
+        from comfyui_sigmax.profiles.minimax_h3 import MINIMAX_H3_COMFYUI_REVISION
+        from comfyui_sigmax.profiles.minimax_h3_pdd_image import (
+            MINIMAX_H3_IMAGE_COMFYUI_SIMPLE_SCHEMA,
+            MINIMAX_H3_IMAGE_OFFICIAL_SCHEMA,
+            P_IMAGE_OSS_OFFICIAL_SCHEMA,
+        )
+
+        h3_image_revision = MINIMAX_H3_IMAGE_OFFICIAL_SCHEMA.software_sources[0].revision
+        p_image_revision = P_IMAGE_OSS_OFFICIAL_SCHEMA.software_sources[0].revision
+        current_host_revision = MINIMAX_H3_IMAGE_COMFYUI_SIMPLE_SCHEMA.frameworks[0].revision
+        pdd_public_revisions = {
+            "comfyui_sigmax/workflows/fixtures.json": (h3_image_revision, p_image_revision),
+            "comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json": (h3_image_revision,),
+            "comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json": (p_image_revision,),
+            "scripts/run_comfyui_e2e.py": (MINIMAX_H3_COMFYUI_REVISION, current_host_revision),
+        }
+        # Accept only the pinned source revision at its exact path and quoted occurrence.
+        # Unrelated findings still reach the exact legacy baseline comparison below.
+        for path, revisions in pdd_public_revisions.items():
+            lines = (REPOSITORY_ROOT / path).read_text(encoding="utf-8").splitlines()
+            expected_findings: list[dict[str, object]] = []
+            for revision in revisions:
+                positions = [
+                    number for number, line in enumerate(lines, start=1) if f'"{revision}"' in line
+                ]
+                self.assertEqual(1, len(positions), path)
+                expected_findings.append(
+                    {
+                        "type": "Hex High Entropy String",
+                        "filename": path,
+                        "hashed_secret": hashlib.sha1(
+                            revision.encode(), usedforsecurity=False
+                        ).hexdigest(),
+                        "is_verified": False,
+                        "is_secret": False,
+                        "line_number": positions[0],
+                    }
+                )
+            self.assertEqual(expected_findings, normalized_results.pop(path), path)
+
         expected_hash = "024469e0164c7a1285a3177a3ab35c7b110d39b9"  # pragma: allowlist secret
         head_hash = "ba2d9a512ac48100b11ca25836a795bc97546b8a"  # pragma: allowlist secret
         release_hash = "985aa069eea4d28101857c9f25efd3f7574c971c"  # pragma: allowlist secret

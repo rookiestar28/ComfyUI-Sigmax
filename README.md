@@ -107,7 +107,7 @@ and both Qwen Image nodes. ComfyUI 0.29.0 remains the pinned general baseline.
 
 ## Use in ComfyUI
 
-Search the node menu for `Sigmax`. The package registers 25 namespaced nodes.
+Search the node menu for `Sigmax`. The package registers 26 namespaced nodes.
 
 ### Build a model schedule
 
@@ -130,7 +130,7 @@ Search the node menu for `Sigmax`. The package registers 25 namespaced nodes.
 | Anima Base v1.0 / Aesthetic / Turbo | `Sigmax.AnimaSigmaScheduler` | `Base`, 30-50 steps, default 50, CFG 4.5; `Aesthetic` uses the same recipe; `Turbo`, 8-12 steps, CFG 1.0; fixed shift 3.0 |
 | MiniMax H3 Image / P-Image-OSS | `Sigmax.MiniMaxH3PDDImageSigmaScheduler` | Connect the recipe's required `MODEL` and choose the official six-step H3-Image schedule, the six-step ComfyUI Simple schedule, or the official eight-step P-Image-OSS schedule. |
 
-Connect an image scheduler's `SIGMAS` directly to a custom-sampling path that accepts external sigmas. Keep `strict_official` enabled for official variants and use `schedule_info` to confirm the recipe, dimensions, step range, and warnings. Do not pass the result through another scheduler or apply another time shift.
+Connect an image scheduler's `SIGMAS` directly to a custom-sampling path that accepts external sigmas. Keep `strict_official` enabled for official variants when the node provides that control and use `schedule_info` to confirm the recipe, dimensions, step range, and warnings. Do not pass the result through another scheduler or apply another time shift.
 
 - **Krea 2:** Select `Turbo` or `RAW` explicitly and enter the actual output width/height. `Sigmax.ModelAwareSigmaScheduler` may identify only the family, so resolve an ambiguous `Auto` result manually. `Sigmax.Krea2ConditioningRebalance` is an optional experimental `CONDITIONING` transform with identity at strength `0`; select `RAW`/`Turbo` and its profile explicitly. The RAW-to-Turbo LoRA schedule modes force `strict_official` off, do not load or scale a LoRA, and are only for a compatible LoRA applied to RAW.
 - **Z-Image:** Select `Base` or `Turbo` explicitly; the node supplies the validated schedule only and does not load a checkpoint or choose a sampler.
@@ -146,7 +146,7 @@ Connect an image scheduler's `SIGMAS` directly to a custom-sampling path that ac
 - **Lumina-Image 2.0:** Support is limited to the original Alpha-VLLM text-to-image schedule with fixed ratio `6.0` and 50 steps; video, mGPT, editing paths, dynamic shifts, execution, and quality claims are excluded.
 - **HunyuanImage 2.1:** Base and Distilled use explicit direct-ratio paths (`5.0`/`4.0`). Base is the pinned ComfyUI-compatible lane; Distilled remains publisher-schedule-only. Refiner, encoders, conditioning, weights, and quality claims are excluded.
 - **Anima:** Select Base, Aesthetic, or Turbo explicitly. Aesthetic shares the Base recipe; all three paths construct schedules only and do not load model components.
-- **MiniMax H3 Image and P-Image-OSS:** Use exactly one schedule source. Connect an unpatched native H3-Image PDD model for either six-step recipe. Adding `MiniMaxH3SigmaShift` replaces its checkpoint-native sampling and the node rejects it. The ComfyUI Simple choice delegates to the exact 0.47.0 host scheduler and verifies its distinct six-step result. For the eight-step P-Image-OSS recipe, select the P-Image-OSS LoRA on the H3 model and apply `MiniMaxH3SigmaShift` with both shifts at `1.0`. The node verifies the effective shifts and their markers. You supply and verify the LoRA identity. The templates leave model, conditioning, noise, and latent inputs for you to connect. [H3-Image Euler template](comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json) · [P-Image-OSS ER-SDE template](comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json)
+- **MiniMax H3 Image and P-Image-OSS:** Use exactly one schedule source. Connect an unpatched native H3-Image PDD model for either six-step recipe. Adding `MiniMaxH3SigmaShift` replaces its checkpoint-native sampling and the node rejects it. The ComfyUI Simple choice delegates to the ComfyUI Simple scheduler on 0.47.0 and rejects any output that differs from the validated six-step vector. For the eight-step P-Image-OSS recipe, select the P-Image-OSS LoRA on the H3 model and apply `MiniMaxH3SigmaShift` with both shifts at `1.0`. The node verifies the effective shifts and their markers. You supply and verify the LoRA identity. The templates leave model, conditioning, noise, and latent inputs for you to connect. [H3-Image Euler template](comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json) · [P-Image-OSS ER-SDE template](comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json)
 
 #### Video and audio-video model families
 

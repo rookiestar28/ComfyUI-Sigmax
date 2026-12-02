@@ -14,6 +14,7 @@ fixtures retain their original package and host versions.
 | ComfyUI host checked by the unreleased tree | Exact ComfyUI 0.47.0 on Windows CPU: node registration, model-free schedule and conditioning workflows, MiniMax H3 AV native schedulers, and both Qwen Image nodes |
 | Prior Wan qualification lane | ComfyUI 0.32.0 on Windows (model-free H1/H2 registration, schema, schedule, and metadata checks) |
 | MiniMax H3 AV qualified host roles | Exact 0.47.0 and known-good 0.30.0 have first/repeat model-free matrix evidence for all nine native schedulers. Prior qualification on 0.32.0 and 0.39.0 is retained. |
+| MiniMax H3 PDD Image qualified host roles | Exact 0.47.0 on Windows CPU covers all three model-free schedule recipes and ownership rejection checks. Exact 0.30.0 covers node registration only. |
 | Qwen Image qualified host roles | Original Qwen Image on exact 0.47.0, 0.39.0 and 0.30.0. Qwen Image 2.1 native and dynamic modes on exact 0.47.0 and 0.39.0. All are model-free Windows CPU checks. |
 | Operating systems covered by project gates | Windows and Linux/WSL |
 | Mandatory additional Python packages | None |
@@ -45,6 +46,7 @@ of this qualification.
 | HunyuanImage 2.1 Base | Fixed unit-flow `5.0` ratio shift, official 50-step recipe; schedule-only | Use `Sigmax.HunyuanImage21SigmaScheduler`; select `Base (5.0)` explicitly |
 | HunyuanImage 2.1 Distilled | Fixed unit-flow `4.0` ratio shift, official 8-step publisher recipe; native host path unqualified | Use `Sigmax.HunyuanImage21SigmaScheduler`; select `Distilled (4.0)` explicitly |
 | MiniMax H3 Base FL2VA/Ref2VA | Pure endpoint-inclusive `h3_endpoint` default plus nine experimental ComfyUI-native scheduler choices; optional community Turbo recipes are readiness-only; Base video/audio shifts remain `12.0`/`3.0` | Use `Sigmax.MiniMaxH3SigmaScheduler`; native choices require an already-shifted H3 `MODEL`; use upstream `MiniMaxH3SigmaShift` when explicit shift configuration is needed; Turbo requires an exact recipe selector |
+| MiniMax H3 Image / P-Image-OSS | Six-step publisher PDD and ComfyUI Simple H3-Image variants, plus the eight-step P-Image-OSS publisher PDD recipe | Use `Sigmax.MiniMaxH3PDDImageSigmaScheduler`. Connect unpatched native H3-Image for either six-step recipe. For P-Image-OSS, supply the correct LoRA and both 1.0 shifts. |
 | Anima Base / Aesthetic | Fixed unit-flow rational `3.0` shift, 30-50 step framework-reference recipe; schedule-only | Use `Sigmax.AnimaSigmaScheduler`; select `Base` or `Aesthetic` explicitly |
 | Anima Turbo | Fixed unit-flow rational `3.0` shift, 8-12 step framework-reference recipe; schedule-only | Use `Sigmax.AnimaSigmaScheduler`; select `Turbo` explicitly |
 | Wan 2.1 T2V | Source-qualified unit-flow direct-ratio shift (`5.0` official, `8.0` ComfyUI-native, `3.0` Diffusers reference), 50-step recipes | Use `Sigmax.WanSigmaScheduler`; select generation, task, source, and `None` resolution explicitly |

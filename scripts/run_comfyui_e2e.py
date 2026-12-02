@@ -46,8 +46,10 @@ from comfyui_sigmax.core import (  # noqa: E402
     canonical_projection_bytes,
     deserialize_portable_execution_bundle,
     evaluate_compatibility,
+    numerical_fingerprint,
 )
 from comfyui_sigmax.nodes import (  # noqa: E402
+    MINIMAX_H3_PDD_IMAGE_NODE_ID,
     build_krea2_sigma_schedule,
     sigma_output_fingerprint,
 )
@@ -57,6 +59,10 @@ from comfyui_sigmax.nodes.minimax_h3_sigma_scheduler import (  # noqa: E402
 from comfyui_sigmax.profiles import KREA2_TURBO_SCHEMA  # noqa: E402
 from comfyui_sigmax.profiles.minimax_h3 import (  # noqa: E402
     MINIMAX_H3_COMFYUI_REVISION,
+)
+from comfyui_sigmax.profiles.minimax_h3_pdd_image import (  # noqa: E402
+    PDDImageProfileId,
+    build_pdd_image_schedule,
 )
 from comfyui_sigmax.profiles.minimax_h3_scheduler_contract import (  # noqa: E402
     MINIMAX_H3_DEFAULT_SCHEDULER,
@@ -122,6 +128,11 @@ _MINIMAX_H3_NATIVE_TRACE_KEY: Final = "sigmax_minimax_h3_native_h2"
 _MINIMAX_H3_HOST_VERSION: Final = "0.30.0"
 _MINIMAX_H3_MIN_LATEST_HOST_VERSION: Final = (0, 31, 0)
 _MINIMAX_H3_LATEST_LANE: Final = "latest"
+_PDD_IMAGE_HOST_REVISIONS: Final = {
+    "0.30.0": "14b05228cef127ce529bc0c08660770d4af3e9a8",
+    "0.47.0": "3b9177116cf537d4b31b5d09662743767dc60fa6",
+}
+_PDD_IMAGE_HOST_SCHEMA: Final = "sigmax.minimax-h3-pdd-image-host-e2e/1"
 _MINIMAX_H3_MODEL_LANE_SCHEMA: Final = "sigmax.minimax-h3-model-lane/1"
 _MINIMAX_H3_PUBLIC_VARIANTS: Final = ("H3 Base FL2VA", "H3 Base Ref2VA")
 _MINIMAX_H3_M7_15_SCHEMA: Final = "sigmax.minimax-h3-m7-15-host-matrix/1"
@@ -4968,6 +4979,156 @@ def run_minimax_h3(args: argparse.Namespace) -> dict[str, object]:
     return evidence
 
 
+def _pdd_image_prompt(profile: PDDImageProfileId, model_kind: str) -> dict[str, object]:
+    shifted = model_kind != "h3_image"
+    prompt = {
+        "1": {
+            "class_type": "SigmaxTest.MiniMaxH3PDDImageModelSource",
+            "inputs": {"kind": "p_image" if model_kind == "p_image" else "h3_image"},
+        },
+        "2": {
+            "class_type": MINIMAX_H3_PDD_IMAGE_NODE_ID,
+            "inputs": {"recipe": profile.value, "model": ["4" if shifted else "1", 0]},
+        },
+        "3": {
+            "class_type": "SigmaxTest.MiniMaxH3PDDImageScheduleProbe",
+            "inputs": {"sigmas": ["2", 0], "schedule_info": ["2", 1]},
+        },
+    }
+    if shifted:
+        prompt["4"] = {
+            "class_type": "MiniMaxH3SigmaShift",
+            "inputs": {"model": ["1", 0], "shift_video": 1.0, "shift_audio": 1.0},
+        }
+    return dict(prompt)
+
+
+def _verify_pdd_image_history(
+    history: object, prompt_id: str, profile: PDDImageProfileId, model_kind: str, reason: str
+) -> dict[str, object]:
+    entry = _object(
+        _object(history, label="PDD image history").get(prompt_id), label="PDD prompt entry"
+    )
+    retained = _array(entry.get("prompt"), label="retained PDD image prompt")
+    if len(retained) < 3 or retained[2] != _pdd_image_prompt(profile, model_kind):
+        raise ScheduleContractError("PDD image retained graph differs from the probe")
+    status = _object(entry.get("status"), label="PDD image status")
+    if reason:
+        messages = _array(status.get("messages"), label="PDD image rejection messages")
+        if (
+            status.get("status_str") != "error"
+            or status.get("completed") is not False
+            or not messages
+        ):
+            raise ScheduleContractError("PDD image probe did not prove terminal rejection")
+        event = _array(messages[-1], label="PDD image rejection event")
+        if len(event) != 2 or event[0] != "execution_error":
+            raise ScheduleContractError("PDD image rejection has no execution_error")
+        detail = _object(event[1], label="PDD image rejection detail")
+        message = detail.get("exception_message")
+        if (
+            detail.get("node_id") != "2"
+            or detail.get("node_type") != MINIMAX_H3_PDD_IMAGE_NODE_ID
+            or detail.get("prompt_id") != prompt_id
+            or not isinstance(message, str)
+            or not message.startswith(f"minimax_h3_pdd_image.{reason}:")
+        ):
+            raise ScheduleContractError("PDD image rejection came from the wrong node or reason")
+        return {"status": "rejected", "model_kind": model_kind, "reason_code": reason}
+    if status.get("status_str") != "success" or status.get("completed") is not True:
+        raise ScheduleContractError("PDD image probe did not prove terminal success")
+    outputs = _object(entry.get("outputs"), label="PDD image outputs")
+    probe = _object(outputs.get("3"), label="PDD image schedule probe")
+    traces = _array(probe.get("sigmax_minimax_h3_pdd_image"), label="PDD image traces")
+    if len(traces) != 1 or not isinstance(traces[0], str) or len(traces[0]) > 10_000:
+        raise ScheduleContractError("PDD image trace is malformed")
+    trace = _object(
+        _decode_json(traces[0].encode(), label="PDD image trace"), label="decoded PDD trace"
+    )
+    sigmas = _array(trace.get("sigmas"), label="PDD image sigmas")
+    info = _object(trace.get("info"), label="PDD image schedule info")
+    ownership = _object(info.get("ownership"), label="PDD image model ownership")
+    steps = 8 if profile is PDDImageProfileId.P_IMAGE_OFFICIAL else 6
+    result = build_pdd_image_schedule(profile=profile, steps=steps)
+    fingerprint = numerical_fingerprint(
+        result.sigmas, domain=result.final_domain, precision="float32"
+    )
+    expected_host = "0.47.0" if profile is PDDImageProfileId.H3_COMFYUI_SIMPLE else None
+    if (
+        trace.get("dtype") != "torch.float32"
+        or any(type(value) is not float for value in sigmas)
+        or sigmas != list(result.sigmas)
+        or info.get("recipe") != profile.value
+        or info.get("counts") != {"steps": steps, "points": steps + 1}
+        or info.get("fingerprints") != {"output": fingerprint}
+        or info.get("host_version") != expected_host
+        or ownership.get("verified") is not True
+        or (
+            profile is PDDImageProfileId.P_IMAGE_OFFICIAL
+            and ownership.get("lora_identity") != "user_asserted"
+        )
+    ):
+        raise ScheduleContractError("PDD image execution diverges from the qualified schedule")
+    return {
+        "status": "succeeded",
+        "recipe": profile.value,
+        "sigmas": sigmas,
+        "steps": steps,
+        "dtype": "float32",
+        "terminal": sigmas[-1],
+        "output_fingerprint": fingerprint,
+    }
+
+
+def _run_pdd_image_prompts(
+    *, base_url: str, execution_timeout: float, attempts: dict[str, object]
+) -> list[dict[str, object]]:
+    results: list[dict[str, object]] = []
+    cases = (
+        (PDDImageProfileId.H3_OFFICIAL, "h3_image", ""),
+        (PDDImageProfileId.H3_COMFYUI_SIMPLE, "h3_image", ""),
+        (PDDImageProfileId.P_IMAGE_OFFICIAL, "p_image", ""),
+        (PDDImageProfileId.H3_COMFYUI_SIMPLE, "h3_image_patched", "ownership_conflict"),
+        (PDDImageProfileId.H3_COMFYUI_SIMPLE, "p_image", "wrong_family"),
+    )
+    for profile, model_kind, reason in cases:
+        label = reason or profile.value
+
+        def submit(
+            ordinal: int,
+            *,
+            selected: PDDImageProfileId = profile,
+            kind: str = model_kind,
+            name: str = label,
+            rejection: str = reason,
+        ) -> tuple[str, dict[str, object]]:
+            send = _submit_rejected_runtime_prompt if rejection else _submit_successful_prompt
+            return send(
+                base_url=base_url,
+                client_id=f"sigmax-m4-23-{name}-{ordinal}",
+                prompt=_pdd_image_prompt(selected, kind),
+                execution_timeout=execution_timeout,
+            )
+
+        def verify(
+            history: object,
+            prompt_id: str,
+            *,
+            selected: PDDImageProfileId = profile,
+            kind: str = model_kind,
+            rejection: str = reason,
+        ) -> dict[str, object]:
+            return _verify_pdd_image_history(history, prompt_id, selected, kind, rejection)
+
+        result, attempts[f"h2_minimax_h3_pdd_image.{label}"] = execute_verified_host_repeat(
+            lane="H2_MINIMAX_H3_PDD_IMAGE_M4_23",
+            submit=submit,
+            verify=verify,
+        )
+        results.append(result)
+    return results
+
+
 def run(args: argparse.Namespace) -> dict[str, object]:
     """Execute isolated H1, activated H2 workflows, and M5-01 H3."""
 
@@ -4984,8 +5145,15 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "selected ComfyUI revision does not match the exact expected revision"
         )
     validation_lane = WorkflowValidationLane(args.validation_lane)
-    if validation_lane is WorkflowValidationLane.KNOWN_GOOD and (
-        args.host_version != CANONICAL_HOST_VERSION or host_revision != CANONICAL_HOST_REVISION
+    pdd_image_only = getattr(args, "minimax_h3_pdd_image_only", False)
+    if pdd_image_only and _PDD_IMAGE_HOST_REVISIONS.get(args.host_version) != host_revision:
+        raise ScheduleContractError("PDD image H1/H2 requires an exact M4-23 host pin")
+    if (
+        not pdd_image_only
+        and validation_lane is WorkflowValidationLane.KNOWN_GOOD
+        and (
+            args.host_version != CANONICAL_HOST_VERSION or host_revision != CANONICAL_HOST_REVISION
+        )
     ):
         raise ScheduleContractError(
             "known-good validation requires the canonical pinned host identity"
@@ -5047,6 +5215,17 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "import_probe": import_probe,
         "attempt_transitions": {},
     }
+    if pdd_image_only:
+        evidence["schema"] = _PDD_IMAGE_HOST_SCHEMA
+        evidence["lanes"] = (
+            ["H1", "H2_MINIMAX_H3_PDD_IMAGE_M4_23"] if args.host_version == "0.47.0" else ["H1"]
+        )
+    command = _host_command(
+        host_python=host_python, comfyui_root=comfyui_root, run_path=run_path, port=port
+    )
+    if pdd_image_only and args.host_version == "0.47.0":
+        # Each comparison must include a fresh dispatch, even when the prompt is identical.
+        command.append("--cache-none")
     try:
         # IMPORTANT: Windows-only subprocess constants are absent from Linux type stubs.
         creationflags = (
@@ -5056,12 +5235,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             # SECURITY: the executable is an explicit existing host-venv Python path and all
             # arguments are constructed from validated/pinned paths and an owned free port.
             process = subprocess.Popen(  # noqa: S603
-                _host_command(
-                    host_python=host_python,
-                    comfyui_root=comfyui_root,
-                    run_path=run_path,
-                    port=port,
-                ),
+                command,
                 # CRITICAL: host-local logs must stay in the owned run directory; the
                 # pinned reference checkout is an untrusted, read-only source input.
                 cwd=run_path,
@@ -5077,6 +5251,11 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                 deadline=ready_started + args.readiness_timeout,
             )
             evidence["readiness_seconds"] = round(time.monotonic() - ready_started, 3)
+            if pdd_image_only:
+                reported_version = _verify_minimax_h3_live_host_version(
+                    _http_json(f"{base_url}/system_stats"), expected_version=args.host_version
+                )
+                cast(dict[str, object], evidence["host"])["reported_version"] = reported_version
 
             registry = builtin_node_registry()
             expected_ids = tuple(registry.class_mappings())
@@ -5136,6 +5315,16 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                 first_summary=h1_summary,
                 repeat_summary=repeat_h1_summary,
             )
+
+            if pdd_image_only:
+                if args.host_version == "0.47.0":
+                    evidence["h2_minimax_h3_pdd_image"] = _run_pdd_image_prompts(
+                        base_url=base_url,
+                        execution_timeout=args.execution_timeout,
+                        attempts=attempts,
+                    )
+                succeeded = True
+                return evidence
 
             def submit_turbo(ordinal: int) -> tuple[str, dict[str, object]]:
                 return _submit_successful_prompt(
@@ -5975,6 +6164,11 @@ def run(args: argparse.Namespace) -> dict[str, object]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--minimax-h3-pdd-image-only",
+        action="store_true",
+        help="run M4-23 image H1/H2 on 0.47.0 or H1 only on 0.30.0",
+    )
+    parser.add_argument(
         "--conditioning-only",
         action="store_true",
         help="run only the M4-12 conditioning H1/H2 lane",
@@ -6098,6 +6292,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if (
             args.conditioning_only
             or args.minimax_h3_only
+            or args.minimax_h3_pdd_image_only
             or args.sampler_state_contract_only
             or args.flow_euler_contract_only
             or args.stochastic_flow_euler_contract_only
@@ -6150,6 +6345,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         exclusive_lanes = (
             args.conditioning_only,
             args.minimax_h3_only,
+            args.minimax_h3_pdd_image_only,
             args.sampler_state_contract_only,
             args.flow_euler_contract_only,
             args.stochastic_flow_euler_contract_only,

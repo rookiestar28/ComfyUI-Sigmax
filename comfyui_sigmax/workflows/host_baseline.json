@@ -493,6 +493,47 @@
       "deprecated": false,
       "experimental": false
     },
+    "Sigmax.MiniMaxH3PDDImageSigmaScheduler": {
+      "inputs": {
+        "recipe": {
+          "name": "recipe",
+          "type": "COMBO",
+          "isOptional": false,
+          "options": [
+            "minimax_h3_image.official_pdd6",
+            "minimax_h3_image.comfyui_simple_pdd6",
+            "p_image_oss.official_grid8"
+          ]
+        },
+        "model": {
+          "name": "model",
+          "type": "MODEL",
+          "isOptional": false
+        }
+      },
+      "outputs": [
+        {
+          "index": 0,
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "is_list": false
+        },
+        {
+          "index": 1,
+          "name": "schedule_info",
+          "type": "STRING",
+          "is_list": false
+        }
+      ],
+      "name": "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
+      "display_name": "MiniMax H3 PDD Image Sigma Scheduler",
+      "description": "Builds one fixed MiniMax H3 image sigma grid. H3-Image requires its native PDD MODEL. P-Image-OSS requires both MiniMax H3 shifts at 1.0 and a separately selected P-Image LoRA.",
+      "category": "Sigmax/scheduling",
+      "output_node": false,
+      "python_module": "comfyui_sigmax.nodes",
+      "deprecated": false,
+      "experimental": false
+    },
     "Sigmax.QwenImageSigmaScheduler": {
       "inputs": {
         "mode": {
@@ -1413,6 +1454,45 @@
         }
       },
       "name": "Sigmax.Lumina2SigmaScheduler",
+      "output": [
+        "SIGMAS",
+        "STRING"
+      ],
+      "output_is_list": [
+        false,
+        false
+      ],
+      "output_name": [
+        "sigmas",
+        "schedule_info"
+      ],
+      "output_node": false,
+      "python_module": "comfyui_sigmax.nodes"
+    },
+    "Sigmax.MiniMaxH3PDDImageSigmaScheduler": {
+      "category": "Sigmax/scheduling",
+      "deprecated": false,
+      "description": "Builds one fixed MiniMax H3 image sigma grid. H3-Image requires its native PDD MODEL. P-Image-OSS requires both MiniMax H3 shifts at 1.0 and a separately selected P-Image LoRA.",
+      "display_name": "MiniMax H3 PDD Image Sigma Scheduler",
+      "experimental": false,
+      "input": {
+        "required": {
+          "recipe": [
+            [
+              "minimax_h3_image.official_pdd6",
+              "minimax_h3_image.comfyui_simple_pdd6",
+              "p_image_oss.official_grid8"
+            ],
+            {
+              "default": "minimax_h3_image.official_pdd6"
+            }
+          ],
+          "model": [
+            "MODEL"
+          ]
+        }
+      },
+      "name": "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
       "output": [
         "SIGMAS",
         "STRING"

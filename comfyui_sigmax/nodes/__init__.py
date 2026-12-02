@@ -94,6 +94,10 @@ from comfyui_sigmax.nodes.lumina2_sigma_scheduler import (
     bind_lumina2_sigma_output_info,
     build_lumina2_sigma_schedule,
 )
+from comfyui_sigmax.nodes.minimax_h3_pdd_image_sigma_scheduler import (
+    MINIMAX_H3_PDD_IMAGE_NODE_ID,
+    MiniMaxH3PDDImageSigmaScheduler,
+)
 from comfyui_sigmax.nodes.minimax_h3_sigma_scheduler import (
     MINIMAX_H3_SIGMA_NODE_ID,
     MINIMAX_H3_SIGMA_NODE_SCHEMA_ID,
@@ -206,6 +210,7 @@ __all__ = [
     "LTX_SIGMA_NODE_SCHEMA_ID",
     "LUMINA2_SIGMA_NODE_ID",
     "LUMINA2_SIGMA_NODE_SCHEMA_ID",
+    "MINIMAX_H3_PDD_IMAGE_NODE_ID",
     "MINIMAX_H3_SIGMA_NODE_ID",
     "MINIMAX_H3_SIGMA_NODE_SCHEMA_ID",
     "MODEL_AWARE_SIGMA_NODE_ID",
@@ -260,6 +265,7 @@ __all__ = [
     "LTXSigmaScheduler",
     "Lumina2SigmaNodeResult",
     "Lumina2SigmaScheduler",
+    "MiniMaxH3PDDImageSigmaScheduler",
     "MiniMaxH3SigmaNodeResult",
     "MiniMaxH3SigmaScheduler",
     "ModelAwareScheduleError",

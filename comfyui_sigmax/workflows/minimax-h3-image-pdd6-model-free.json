@@ -1,0 +1,277 @@
+{
+  "version": 0.4,
+  "last_node_id": 4,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
+      "pos": [
+        390,
+        40
+      ],
+      "size": [
+        380,
+        124
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "schedule_info",
+          "type": "STRING",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
+        "cnr_id": "comfyui-sigmax"
+      },
+      "widgets_values": [
+        "minimax_h3_image.official_pdd6"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "KSamplerSelect",
+      "pos": [
+        390,
+        220
+      ],
+      "size": [
+        275,
+        124
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "SAMPLER",
+          "type": "SAMPLER",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSamplerSelect"
+      },
+      "widgets_values": [
+        "euler"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "BasicGuider",
+      "pos": [
+        390,
+        400
+      ],
+      "size": [
+        275,
+        124
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "GUIDER",
+          "type": "GUIDER",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BasicGuider"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 4,
+      "type": "SamplerCustomAdvanced",
+      "pos": [
+        850,
+        215
+      ],
+      "size": [
+        275,
+        124
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "noise",
+          "type": "NOISE",
+          "link": null
+        },
+        {
+          "name": "guider",
+          "type": "GUIDER",
+          "link": 3
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": 2
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": 1
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "LATENT",
+          "links": null,
+          "slot_index": 0
+        },
+        {
+          "name": "denoised_output",
+          "type": "LATENT",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SamplerCustomAdvanced"
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      4,
+      3,
+      "SIGMAS"
+    ],
+    [
+      2,
+      2,
+      0,
+      4,
+      2,
+      "SAMPLER"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      1,
+      "GUIDER"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "sigmax_example": {
+      "scope": "model_free_graph_template",
+      "source": {
+        "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/8ced60068623def5b74b4d10558117cb61d6482d/pdd_config.json",
+        "revision": "8ced60068623def5b74b4d10558117cb61d6482d"
+      },
+      "model_input": "Native H3-Image PDD MODEL"
+    },
+    "comfyui_sigmax": {
+      "metadata": {
+        "artifact": {
+          "construction_fingerprint": "sha256:034ec52d404db660fc7cb1c1fac042cb3789ca2488b5c5dc03460f130404f026",
+          "construction_schema": "sigmax.schedule-artifact/1",
+          "numerical_fingerprint": "sha256:efc6082e31653048e4fa46346b684289016235481311759defc7fd58657acbd3",
+          "receipt_schema": "sigmax.execution-receipt-envelope/1"
+        },
+        "compatibility": {
+          "considered": [
+            "model_identity",
+            "prediction_type",
+            "sigma_domain",
+            "schedule_ownership",
+            "terminal_sigma",
+            "execution_behavior",
+            "noise_ownership",
+            "sampler_state",
+            "partial_denoise",
+            "per_token_timesteps",
+            "reference_sampler"
+          ],
+          "level": "allow",
+          "reasons": [
+            "compatible"
+          ]
+        },
+        "profile": {
+          "id": "minimax_h3_image.official_pdd6",
+          "version": "1"
+        },
+        "receipts": [],
+        "requirements": {
+          "host": {
+            "api_version": "legacy_v1",
+            "id": "comfyui",
+            "version": "0.47.0"
+          },
+          "nodes": [
+            {
+              "id": "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
+              "version": "1"
+            }
+          ],
+          "package": {
+            "id": "comfyui-sigmax",
+            "version": "1.1.0"
+          }
+        },
+        "schema": "sigmax.workflow-metadata/1"
+      },
+      "metadata_fingerprint": "sha256:4dd2cc7b316b5e3f5c6c059a0f3b9b6ab9b06dd5764cd2a212883f04e981227b",
+      "schema": "sigmax.workflow-metadata-envelope/1"
+    }
+  }
+}

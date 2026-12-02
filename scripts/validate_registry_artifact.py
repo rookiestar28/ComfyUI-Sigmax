@@ -68,6 +68,8 @@ _REQUIRED_FILES: Final = frozenset(
         "comfyui_sigmax/contracts/manifest_v1.json",
         "comfyui_sigmax/registry/release_manifest_v1.json",
         "comfyui_sigmax/workflows/fixtures.json",
+        "comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json",
+        "comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json",
         "web/krea2_strict_official_extension.js",
         "web/krea2_strict_official_policy.js",
     }
@@ -251,6 +253,8 @@ def build_release_manifest(root: Path = ROOT) -> dict[str, object]:
             "comfyui_sigmax/version.py",
             "comfyui_sigmax/workflows/fixtures.json",
             "comfyui_sigmax/workflows/host_baseline.json",
+            "comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json",
+            "comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json",
             "comfyui_sigmax/workflows/qwen_native_original_v1.json",
             "comfyui_sigmax/workflows/qwen_image21_native_v1.json",
             "comfyui_sigmax/workflows/qwen_image21_dynamic_v1.json",

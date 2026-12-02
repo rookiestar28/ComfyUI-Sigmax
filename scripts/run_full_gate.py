@@ -149,6 +149,8 @@ def _inspect_wheel(wheel: Path) -> None:
         "comfyui_sigmax/workflows/__init__.py",
         "comfyui_sigmax/workflows/fixtures.json",
         "comfyui_sigmax/workflows/host_baseline.json",
+        "comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json",
+        "comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json",
         "comfyui_sigmax/workflows/validation.py",
     }
     if not required.issubset(names):

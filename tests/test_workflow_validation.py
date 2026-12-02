@@ -9,11 +9,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import FrozenInstanceError, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
 from typing import Any, cast
 
 import comfyui_sigmax.workflows.validation as workflow_validation
 import pytest
 from comfyui_sigmax.core import ScheduleContractError, extract_workflow_metadata
+from comfyui_sigmax.profiles.minimax_h3_pdd_image import (
+    PDDImageProfileId,
+    build_pdd_image_schedule,
+)
 from comfyui_sigmax.workflows import (
     CANONICAL_HOST_REVISION,
     CANONICAL_HOST_VERSION,
@@ -91,6 +96,8 @@ def test_packaged_canonical_workflows_are_complete_and_portable() -> None:
         "ltx2-3-22b-distilled-stage2-3",
         "ltxv-0-9-8-dev-20",
         "lumina2-v2-official-50",
+        "minimax-h3-image-pdd6-model-free",
+        "p-image-oss-pdd8-model-free",
         "qwen-image-comfy-fixed-official-50",
         "sd3-comfy-diffusers-fixed-framework-28",
         "sd3-publisher-reference-official-50",
@@ -127,6 +134,8 @@ def test_packaged_canonical_workflows_are_complete_and_portable() -> None:
         "LTX-2.3 22B Distilled Stage 2",
         "LTXV 0.9.8 Dev",
         "Lumina-Image 2.0",
+        "MiniMax H3 Image PDD",
+        "P-Image-OSS PDD",
         "Qwen Image",
         "SD3",
         "SD3",
@@ -371,6 +380,8 @@ def test_packaged_canonical_workflows_are_complete_and_portable() -> None:
     for fixture in fixtures:
         workflow = fixture.workflow
         assert workflow["version"] == 0.4
+        if fixture.variant in {"MiniMax H3 Image PDD", "P-Image-OSS PDD"}:
+            continue  # The multi-node image templates are checked separately below.
         is_sigma_only = fixture.variant.startswith("Z-Image") or fixture.variant in {
             "Anima Aesthetic v1.x",
             "Anima Base v1.0",
@@ -506,6 +517,48 @@ def test_packaged_canonical_workflows_are_complete_and_portable() -> None:
     assert len(cast(list[object], load_canonical_workflow_fixtures()[0].workflow["nodes"])) == 1
 
 
+@pytest.mark.parametrize(
+    ("identifier", "recipe", "sampler", "steps", "shifted"),
+    [
+        ("minimax-h3-image-pdd6-model-free", PDDImageProfileId.H3_OFFICIAL, "euler", 6, False),
+        ("p-image-oss-pdd8-model-free", PDDImageProfileId.P_IMAGE_OFFICIAL, "er_sde", 8, True),
+    ],
+)
+def test_pdd_image_model_free_template(
+    identifier: str, recipe: PDDImageProfileId, sampler: str, steps: int, shifted: bool
+) -> None:
+    fixture = _fixture(identifier)
+    workflow = json.loads(
+        files("comfyui_sigmax.workflows").joinpath(f"{identifier}.json").read_text(encoding="utf-8")
+    )
+    assert workflow == fixture.workflow
+    metadata = extract_workflow_metadata(workflow)
+    assert metadata is not None
+    assert metadata.host.version == "0.47.0"
+    assert metadata.profile.identifier == recipe.value
+    source = build_pdd_image_schedule(profile=recipe, steps=steps).request.provenance
+    assert workflow["extra"]["sigmax_example"]["source"] == {
+        "url": source.source,
+        "revision": source.source_revision,
+    }
+    assert _node(workflow, 1)["widgets_values"] == [recipe.value]
+    assert _node(workflow, 2)["widgets_values"] == [sampler]
+    assert _node(workflow, 3)["type"] == "BasicGuider"
+    assert _node(workflow, 4)["type"] == "SamplerCustomAdvanced"
+    assert workflow["links"][:3] == [
+        [1, 1, 0, 4, 3, "SIGMAS"],
+        [2, 2, 0, 4, 2, "SAMPLER"],
+        [3, 3, 0, 4, 1, "GUIDER"],
+    ]
+    if shifted:
+        assert _node(workflow, 5)["type"] == "MiniMaxH3SigmaShift"
+        assert _node(workflow, 5)["widgets_values"] == [1.0, 1.0]
+        assert workflow["links"][3:] == [[4, 5, 0, 1, 0, "MODEL"], [5, 5, 0, 3, 0, "MODEL"]]
+    else:
+        assert len(workflow["nodes"]) == 4
+        assert len(workflow["links"]) == 3
+
+
 def test_pinned_static_baseline_is_explicit_and_known_good() -> None:
     baseline = load_pinned_host_baseline()
     report = validate_pinned_workflow_fixtures()
@@ -521,6 +574,7 @@ def test_pinned_static_baseline_is_explicit_and_known_good() -> None:
         "Sigmax.Krea2SigmaScheduler",
         "Sigmax.LTXSigmaScheduler",
         "Sigmax.Lumina2SigmaScheduler",
+        "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
         "Sigmax.QwenImageSigmaScheduler",
         "Sigmax.RawWorkflowOutput",
         "Sigmax.SD3SigmaScheduler",
@@ -533,7 +587,7 @@ def test_pinned_static_baseline_is_explicit_and_known_good() -> None:
     assert report.lane is WorkflowValidationLane.KNOWN_GOOD
     assert report.host_version == CANONICAL_HOST_VERSION
     assert report.host_revision == CANONICAL_HOST_REVISION
-    assert report.workflow_count == 34
+    assert report.workflow_count == 36
     assert report.compatible is True
     assert report.gate_passed is True
     assert report.observational is False
@@ -548,6 +602,7 @@ def test_pinned_static_baseline_is_explicit_and_known_good() -> None:
         {"id": "Sigmax.Krea2SigmaScheduler", "version": "1"},
         {"id": "Sigmax.LTXSigmaScheduler", "version": "1"},
         {"id": "Sigmax.Lumina2SigmaScheduler", "version": "1"},
+        {"id": "Sigmax.MiniMaxH3PDDImageSigmaScheduler", "version": "1"},
         {"id": "Sigmax.QwenImageSigmaScheduler", "version": "1"},
         {"id": "Sigmax.RawWorkflowOutput", "version": "1"},
         {"id": "Sigmax.SD3SigmaScheduler", "version": "1"},

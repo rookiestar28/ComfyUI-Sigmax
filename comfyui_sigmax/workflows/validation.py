@@ -210,6 +210,8 @@ class WorkflowFixture:
             "SD3",
             "AuraFlow v0.2",
             "Lumina-Image 2.0",
+            "MiniMax H3 Image PDD",
+            "P-Image-OSS PDD",
             "HunyuanImage 2.1 Base",
             "HunyuanImage 2.1 Distilled",
             "Wan 2.1 I2V 480P",
@@ -453,7 +455,7 @@ def _node_contract(value: object) -> WorkflowNodeContract:
 
 
 def load_canonical_workflow_fixtures() -> tuple[WorkflowFixture, ...]:
-    """Load fresh canonical Turbo/RAW workflow fixtures from package data."""
+    """Load fresh canonical workflow fixtures from package data."""
 
     bundle = _resource_json("fixtures.json")
     if bundle.get("schema") != WORKFLOW_FIXTURE_BUNDLE_SCHEMA_ID:
@@ -501,6 +503,8 @@ def load_canonical_workflow_fixtures() -> tuple[WorkflowFixture, ...]:
         "ltx2-3-22b-distilled-stage2-3",
         "ltxv-0-9-8-dev-20",
         "lumina2-v2-official-50",
+        "minimax-h3-image-pdd6-model-free",
+        "p-image-oss-pdd8-model-free",
         "qwen-image-comfy-fixed-official-50",
         "sd3-comfy-diffusers-fixed-framework-28",
         "sd3-publisher-reference-official-50",

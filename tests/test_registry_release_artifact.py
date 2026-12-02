@@ -38,13 +38,18 @@ def test_source_manifest_binds_frozen_registry_package_node_and_workflow_identit
         "requires_python": ">=3.10",
         "version": "1.1.3",
     }
-    assert len(manifest["nodes"]) == 25
-    assert len(manifest["workflows"]) == 34
-    assert all(
-        row["package"] == {"id": "comfyui-sigmax", "version": "1.1.0"}
-        for row in manifest["workflows"]
-    )
-    assert all(row["host"]["version"] == "0.29.0" for row in manifest["workflows"])
+    assert len(manifest["nodes"]) == 26
+    assert len(manifest["workflows"]) == 36
+    image_templates = {"minimax-h3-image-pdd6-model-free", "p-image-oss-pdd8-model-free"}
+    for row in manifest["workflows"]:
+        is_image_template = row["id"] in image_templates
+        assert row["package"] == {"id": "comfyui-sigmax", "version": "1.1.0"}
+        assert row["host"]["version"] == ("0.47.0" if is_image_template else "0.29.0")
+        if is_image_template:
+            path = f"comfyui_sigmax/workflows/{row['id']}.json"
+            assert {"path": path, "sha256": registry.file_sha256(ROOT / path)} in manifest[
+                "sources"
+            ]
 
 
 def test_manifest_validation_rejects_version_node_and_host_drift() -> None:
@@ -72,7 +77,7 @@ def test_model_free_qwen_examples_have_distinct_bound_inventory() -> None:
     envelope = registry.build_release_manifest(ROOT)
     manifest = cast(dict[str, Any], envelope["manifest"])
     examples = manifest["model_free_examples"]
-    assert len(manifest["workflows"]) == 34
+    assert len(manifest["workflows"]) == 36
     assert {row["path"] for row in examples} == {
         "comfyui_sigmax/workflows/qwen_native_original_v1.json",
         "comfyui_sigmax/workflows/qwen_image21_native_v1.json",
@@ -136,6 +141,8 @@ def test_registry_member_audit_rejects_paths_links_size_and_missing_contracts() 
         ("comfyui_sigmax/contracts/manifest_v1.json", b"{}\n", False),
         ("comfyui_sigmax/registry/release_manifest_v1.json", b"{}\n", False),
         ("comfyui_sigmax/workflows/fixtures.json", b"{}\n", False),
+        ("comfyui_sigmax/workflows/minimax-h3-image-pdd6-model-free.json", b"{}\n", False),
+        ("comfyui_sigmax/workflows/p-image-oss-pdd8-model-free.json", b"{}\n", False),
         ("web/krea2_strict_official_extension.js", b"export {};\n", False),
         ("web/krea2_strict_official_policy.js", b"export {};\n", False),
     ]

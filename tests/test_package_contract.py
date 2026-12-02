@@ -149,6 +149,11 @@ class PackageContractTests(unittest.TestCase):
         self.assertTrue((package_path / "workflows" / "validation.py").is_file())
         self.assertTrue((package_path / "workflows" / "fixtures.json").is_file())
         self.assertTrue((package_path / "workflows" / "host_baseline.json").is_file())
+        for workflow in (
+            "minimax-h3-image-pdd6-model-free.json",
+            "p-image-oss-pdd8-model-free.json",
+        ):
+            self.assertTrue((package_path / "workflows" / workflow).is_file())
         self.assertTrue((package_path / "plotting.py").is_file())
         self.assertTrue((package_path / "benchmark_matrix.py").is_file())
         self.assertTrue((package_path / "image_benchmark.py").is_file())
@@ -178,6 +183,7 @@ class PackageContractTests(unittest.TestCase):
                 "Sigmax.Krea2SigmaScheduler",
                 "Sigmax.LTXSigmaScheduler",
                 "Sigmax.Lumina2SigmaScheduler",
+                "Sigmax.MiniMaxH3PDDImageSigmaScheduler",
                 "Sigmax.MiniMaxH3SigmaScheduler",
                 "Sigmax.ModelAwareSigmaScheduler",
                 "Sigmax.ProfileInspector",
@@ -208,6 +214,7 @@ class PackageContractTests(unittest.TestCase):
                 "Sigmax.Krea2SigmaScheduler": "Krea 2 Sigma Scheduler",
                 "Sigmax.LTXSigmaScheduler": "LTX Sigma Scheduler",
                 "Sigmax.Lumina2SigmaScheduler": "Lumina-Image 2.0 Sigma Scheduler",
+                "Sigmax.MiniMaxH3PDDImageSigmaScheduler": "MiniMax H3 PDD Image Sigma Scheduler",
                 "Sigmax.MiniMaxH3SigmaScheduler": "MiniMax H3 Sigma Scheduler",
                 "Sigmax.ModelAwareSigmaScheduler": "Model-Aware Sigma Scheduler",
                 "Sigmax.ProfileInspector": "Profile Inspector",

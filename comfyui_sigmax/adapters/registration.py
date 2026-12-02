@@ -577,6 +577,7 @@ def builtin_node_registry() -> NodeRegistry:
     # IMPORTANT: the reviewed loader ignores comfy_entrypoint when mappings are non-None.
     # Mixed V1/V3 nodes must therefore share this one validated mapping projection.
     from comfyui_sigmax.nodes import (
+        MINIMAX_H3_PDD_IMAGE_NODE_ID,
         AdvancedFlowMatchScheduler,
         AnimaSigmaScheduler,
         AuraFlowSigmaScheduler,
@@ -587,6 +588,7 @@ def builtin_node_registry() -> NodeRegistry:
         Krea2SigmaScheduler,
         LTXSigmaScheduler,
         Lumina2SigmaScheduler,
+        MiniMaxH3PDDImageSigmaScheduler,
         MiniMaxH3SigmaScheduler,
         ModelAwareSigmaScheduler,
         ProfileInspector,
@@ -660,6 +662,11 @@ def builtin_node_registry() -> NodeRegistry:
                 node_id="Sigmax.HunyuanImage21SigmaScheduler",
                 display_name="HunyuanImage 2.1 Sigma Scheduler",
                 node_class=HunyuanImage21SigmaScheduler,
+            ),
+            discover_legacy_registration(
+                node_id=MINIMAX_H3_PDD_IMAGE_NODE_ID,
+                display_name="MiniMax H3 PDD Image Sigma Scheduler",
+                node_class=MiniMaxH3PDDImageSigmaScheduler,
             ),
             discover_legacy_registration(
                 node_id="Sigmax.MiniMaxH3SigmaScheduler",

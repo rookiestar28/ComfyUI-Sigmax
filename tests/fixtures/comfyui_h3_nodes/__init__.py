@@ -11,7 +11,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import torch  # type: ignore[import-not-found]
-from comfy import model_sampling as comfy_model_sampling  # type: ignore[import-not-found]
+from comfy import model_base as comfy_model_base  # type: ignore[import-not-found]
+from comfy import model_patcher as comfy_model_patcher
+from comfy import model_sampling as comfy_model_sampling
 from comfy import samplers as comfy_samplers
 from comfy import supported_models
 from comfy.k_diffusion.sampling import sample_euler  # type: ignore[import-not-found]
@@ -1024,6 +1026,80 @@ class MiniMaxH3NativeModelSource:
                 source_mode=source_mode,
             ),
         )
+
+
+class MiniMaxH3PDDImageModelSource:
+    """Build actual host sampling objects around a weight-free fixture MODEL."""
+
+    CATEGORY = "SigmaxTest"
+    FUNCTION = "build"
+    RETURN_TYPES = ("MODEL",)
+
+    @classmethod
+    def INPUT_TYPES(cls) -> dict[str, dict[str, tuple[object, ...]]]:
+        return {"required": {"kind": (("h3_image", "p_image"),)}}
+
+    def build(self, kind: str) -> tuple[object]:
+        # Keep the older host's test pack importable. Only the qualified 0.47 lane runs this node.
+        from comfy.ldm.minimax.sampling import (  # type: ignore[import-not-found]
+            MiniMaxH3ImageModelSampling,
+        )
+
+        base = torch.nn.Module()
+        if kind == "p_image":
+            config = supported_models.MiniMaxH3({"image_model": "minimax_h3"})
+            base.model_sampling = comfy_model_base.model_sampling(
+                config, comfy_model_base.ModelType.FLOW_AV
+            )
+        else:
+            config = supported_models.MiniMaxH3Image(
+                {
+                    "image_model": "minimax_h3_image",
+                    "pdd_steps": 6,
+                    "pdd_sigmas": [
+                        1.0,
+                        0.9675236940383911,
+                        0.8875485062599182,
+                        0.75,
+                        0.5327739119529724,
+                        0.23200887441635132,
+                        0.0,
+                    ],
+                }
+            )
+            base.model_sampling = MiniMaxH3ImageModelSampling(config)
+        base.model_config = config
+        cpu = torch.device("cpu")
+        return (comfy_model_patcher.ModelPatcher(base, cpu, cpu),)
+
+
+class MiniMaxH3PDDImageScheduleProbe:
+    CATEGORY = "SigmaxTest"
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES: tuple[()] = ()
+
+    @classmethod
+    def INPUT_TYPES(cls) -> dict[str, dict[str, tuple[object, ...]]]:
+        return {"required": {"sigmas": ("SIGMAS",), "schedule_info": ("STRING",)}}
+
+    def execute(self, sigmas: torch.Tensor, schedule_info: str) -> dict[str, object]:
+        return {
+            "ui": {
+                "sigmax_minimax_h3_pdd_image": [
+                    json.dumps(
+                        {
+                            "dtype": str(sigmas.dtype),
+                            "sigmas": _vector(sigmas),
+                            "info": json.loads(schedule_info),
+                        },
+                        allow_nan=False,
+                        separators=(",", ":"),
+                        sort_keys=True,
+                    )
+                ]
+            }
+        }
 
 
 class MiniMaxH3NativeScheduleProbe:
@@ -2311,6 +2387,8 @@ NODE_CLASS_MAPPINGS = {
     # IMPORTANT: keep H3 probes exported; defining the class alone does not register it in ComfyUI.
     "SigmaxTest.MiniMaxH3ScheduleProbe": MiniMaxH3ScheduleProbe,
     "SigmaxTest.MiniMaxH3NativeModelSource": MiniMaxH3NativeModelSource,
+    "SigmaxTest.MiniMaxH3PDDImageModelSource": MiniMaxH3PDDImageModelSource,
+    "SigmaxTest.MiniMaxH3PDDImageScheduleProbe": MiniMaxH3PDDImageScheduleProbe,
     "SigmaxTest.MiniMaxH3NativeScheduleProbe": MiniMaxH3NativeScheduleProbe,
     "SigmaxTest.MiniMaxH3NativeUnexpectedSuccessProbe": MiniMaxH3NativeUnexpectedSuccessProbe,
     "SigmaxTest.CheckpointEvidenceProbe": CheckpointEvidenceProbe,
@@ -2338,6 +2416,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SigmaxTest.LTXScheduleProbe": "Sigmax Test — LTX Schedule Probe",
     "SigmaxTest.MiniMaxH3ScheduleProbe": "Sigmax Test — MiniMax H3 Schedule Probe",
     "SigmaxTest.MiniMaxH3NativeModelSource": "Sigmax Test — MiniMax H3 Native Model Source",
+    "SigmaxTest.MiniMaxH3PDDImageModelSource": "Sigmax Test - MiniMax H3 PDD Image Model Source",
+    "SigmaxTest.MiniMaxH3PDDImageScheduleProbe": "Sigmax Test - MiniMax H3 PDD Image Schedule Probe",
     "SigmaxTest.MiniMaxH3NativeScheduleProbe": "Sigmax Test — MiniMax H3 Native Schedule Probe",
     "SigmaxTest.MiniMaxH3NativeUnexpectedSuccessProbe": (
         "Sigmax Test — MiniMax H3 Native Unexpected Success Probe"

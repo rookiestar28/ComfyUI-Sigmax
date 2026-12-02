@@ -35,8 +35,8 @@ Rules:
 - A package import test is not a substitute for real-host E2E.
 - A workflow loading successfully is not enough when execution behavior changed.
 - A missing host harness is `NOT_IMPLEMENTED`, not a pass.
-- Browser Playwright E2E is `NOT_APPLICABLE` unless the repository deliberately adds a web
-  extension.
+- The scoped web extension has a Node.js frontend-policy gate. Reusable Playwright E2E is
+  `NOT_IMPLEMENTED`; item-scoped browser evidence is documented in `tests/E2E_TESTING_SOP.md`.
 - Strictly documentation-only changes do not run the full gate or E2E lanes; apply the exception
   in `tests/TEST_SOP.md`.
 - Pure prose unrelated to executable behavior must not be made a test contract. Test the

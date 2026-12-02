@@ -1,6 +1,6 @@
 # Contributing
 
-ComfyUI-Sigmax retains the stable 1.0.0 public-contract baseline in the current 1.1.0 source tree.
+ComfyUI-Sigmax carries forward the stable public contracts introduced in 1.0.0.
 Contributions must preserve the separation between model semantics, schedule construction,
 numerical samplers, and model profiles.
 
@@ -94,10 +94,9 @@ For non-documentation changes, run the complete applicable gate before requestin
 that modifies files is not a pass; review the change and rerun until the repository is clean. The
 detailed workflow is documented in the [test SOP](tests/TEST_SOP.md).
 
-Strictly documentation-only prose changes use the test-SOP exception: review Markdown structure,
-commands, paths, links, and changed claims directly, but do not run the full gate or host E2E.
-Changes to executable examples, generated manifests, workflows, CI behavior, package metadata, or
-security/release contracts are not pure-prose changes and still require their applicable gates.
+For pure prose and version-field-only `pyproject.toml` changes, review affected text, commands,
+links, paths, and metadata directly. Apply the relevant gates to executable examples, generated
+manifests, workflows, CI behavior, runtime/package changes, and security or release contracts.
 
 ## Release-facing validation
 
@@ -111,12 +110,12 @@ Registry-facing changes must additionally stage the intended files and validate 
 Git-indexed candidate without publishing:
 
 ```powershell
-python scripts/validate_registry_artifact.py --archive .tmp/comfy-registry/comfyui-sigmax-1.1.0.zip --check-manifest --observe-registry --output .tmp/comfy-registry/report.json
+python scripts/validate_registry_artifact.py --archive .tmp/comfy-registry/sigmax-candidate.zip --check-manifest --output .tmp/comfy-registry/report.json
 ```
 
 Review `.comfyignore`, the canonical manifest, archive fingerprint, normalized-directory import,
-and `publication_performed: false` together. Registry observation is read-only and does not prove
-publisher ownership.
+and `publication_performed: false` together. Use `--observe-registry` when checking whether a new
+node ID is available. For a new version of the registered Sigmax node, use the command above.
 
 Never weaken `MANIFEST.in` or archive deny rules merely to include a local test, planning record,
 reference clone, cache, model file, or private log.
@@ -153,17 +152,16 @@ At minimum, profile review requires:
   license declaration for each resource layer;
 - explicit formulas, domains, ownership, grid/transforms/order, terminal/slicing, geometry,
   recipes, guidance, capabilities, and fail-closed detection;
-
-Schedule-only generic FlowMatch declarations use the separate
-`sigmax.generic-flowmatch-profile/1` contract and never substitute for this concrete-model
-review. A generic declaration must remain explicitly selected, non-official, and outside
-`ProfileRegistry`; onboarding any model still requires the complete evidence above.
 - independent complete float64/float32 goldens, formula tests, pinned parity with dtype/device
   and error bounds, deterministic identities, and reproducible regeneration;
 - a canonical validator-clean workflow plus supported-host evidence whenever node, adapter,
   workflow, or host behavior changes;
 - evidence level, known limitations, migration impact, attribution, security, dependency,
   package, and rollback review.
+
+Schedule-only generic FlowMatch declarations use the `sigmax.generic-flowmatch-profile/1`
+contract. Generic declarations are explicitly selected, non-official, and outside `ProfileRegistry`.
+Concrete model onboarding requires the complete evidence above.
 
 An override, inherited child, step change, formula change, or other material deviation from
 reference behavior uses `modified` evidence. Image quality, filenames, local headers, shared

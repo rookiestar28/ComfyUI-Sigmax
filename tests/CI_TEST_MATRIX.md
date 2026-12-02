@@ -37,6 +37,7 @@ Command definitions remain in `tests/TEST_SOP.md`. Real-host lifecycle requireme
 | Stochastic Flow Euler framework parity | Implemented against pinned Diffusers v0.39.0 with every-step expression parity | M5-04 |
 | Native ComfyUI parity tests | Implemented | M2-04 |
 | MiniMax H3 Diffusers/native parity lanes | Accepted source pins, complete 4/8/12/16/20 fixtures, isolated jobs, local CPython 3.13 CPU reports, and hosted artifact publication in Foundation CI run `30982915308`; public `steps` requalification is M4-13 | M6-05 and M4-13 accepted locally |
+| MiniMax H3 Image and P-Image-OSS parity | Dedicated parity covers the three fixed PDD grids in float32 and float64, including the separate ComfyUI Simple reference | Source-qualified fixed profiles |
 | Numerical benchmark matrix | Implemented | M7-02 |
 | Optional image benchmark protocol | Implemented; execution unapproved | M7-03 |
 | Dependency compatibility matrix | Local/pinned plus release/HEAD latest-host evidence implemented; official container explicitly unavailable/non-blocking | M7-04 |
@@ -51,6 +52,8 @@ Command definitions remain in `tests/TEST_SOP.md`. Real-host lifecycle requireme
 | Real ComfyUI H2 | Turbo and RAW/auto implemented | M2-05; M3-06 |
 | Real ComfyUI H3 | M5-01 native Euler, M5-02 state, M5-03 deterministic full/partial/resume, M5-04 caller-RNG stochastic, and M5-05 compatibility decision/receipt model-free lanes are implemented on the accepted current/pinned host roles; no public sampler, persisted latent/RNG state, model-backed stochastic execution, or native advanced-workflow execution is claimed | M5-01 through M5-05 |
 | MiniMax H3 model-free host contract | Exact pinned ComfyUI 0.30.0 first/repeat H1/H2 passed for explicit FL2VA and Ref2VA, including the M4-13 public-steps requalification on native Windows; weight-backed H4 remains separately authorization-gated | M6-05 and M4-13 host gates passed locally |
+| ComfyUI 0.47.0 model-free host requalification | Windows CPU registration, all nine H3 AV native schedules, and original Qwen Image and Qwen Image 2.1 schedule construction | Exact revision in [Compatibility](../docs/COMPATIBILITY.md) |
+| MiniMax H3 PDD Image model-free host contract | Exact 0.47.0 Windows CPU first/repeat H1/H2 covers three recipes and ownership rejection. Exact 0.30.0 covers H1 registration. | Isolated host fixtures |
 | Frontend policy | Implemented in the default full gate with Node.js 18+; hosted CI uses Node.js 20 | M4-11 amendment |
 | Browser E2E | Bounded M4-11 item-specific browser evidence accepted; reusable automated Playwright lane `NOT_IMPLEMENTED` | Activate when frontend behavior requires maintained real-browser regression coverage |
 | GPU/real-model tests | M7-09 local H4 execution/provenance lane accepted with an explicit 2026-08-07 scoring waiver; all other heavy lanes remain optional/unapproved | Explicit M7-09 protocol, model hashes, GPU authorization, and recorded waiver; no quality/promotion claim |

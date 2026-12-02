@@ -1,8 +1,7 @@
 # Compatibility
 
-This page records the user-facing boundary of ComfyUI-Sigmax 1.1.3 and identifies new checks
-from the unreleased development tree. The tagged 1.0.0 baseline and historical workflow
-fixtures retain their original package and host versions.
+This page records the supported profiles and validated hosts for ComfyUI-Sigmax 1.1.7.
+Historical workflow fixtures retain the package and host versions recorded when they were built.
 
 ## Environment
 
@@ -11,7 +10,7 @@ fixtures retain their original package and host versions.
 | Python | 3.10 or newer |
 | ComfyUI package requirement | 0.29.0 or newer |
 | General validated host baseline | ComfyUI 0.29.0 (pinned known-good lane) |
-| ComfyUI host checked by the unreleased tree | Exact ComfyUI 0.47.0 on Windows CPU: node registration, model-free schedule and conditioning workflows, MiniMax H3 AV native schedulers, and both Qwen Image nodes |
+| ComfyUI 0.47.0 qualification | Exact 0.47.0 on Windows CPU covers node registration, model-free schedule and conditioning workflows, MiniMax H3 AV native schedulers, H3 Image and P-Image-OSS, and both Qwen Image nodes |
 | Prior Wan qualification lane | ComfyUI 0.32.0 on Windows (model-free H1/H2 registration, schema, schedule, and metadata checks) |
 | MiniMax H3 AV qualified host roles | Exact 0.47.0 and known-good 0.30.0 have first/repeat model-free matrix evidence for all nine native schedulers. Prior qualification on 0.32.0 and 0.39.0 is retained. |
 | MiniMax H3 PDD Image qualified host roles | Exact 0.47.0 on Windows CPU covers all three model-free schedule recipes and ownership rejection checks. Exact 0.30.0 covers node registration only. |
@@ -82,12 +81,10 @@ experimental; this boundary does not claim prompt adherence or image-quality imp
 The generic advanced FlowMatch node constructs explicit schedule math only. It is experimental
 and does not establish compatibility with an arbitrary model.
 
-MiniMax H3 Base FL2VA/Ref2VA is an accepted post-v1.0.0 profile in the current 1.1.3 source
-tree, not part of the tagged 1.0.0 boundary. Public `steps` counts transitions and produces `steps + 1`
-endpoint-inclusive video sigmas. The Sigmax scheduler owns that externally shifted video lane;
-ComfyUI's H3 model registration or an explicit upstream `MiniMaxH3SigmaShift` supplies the matching
-video/audio shifts to the model so audio remapping remains model-owned. These are complementary responsibilities, not two schedule
-transforms.
+MiniMax H3 Base FL2VA/Ref2VA uses `steps` to count transitions and produces `steps + 1`
+endpoint-inclusive video sigmas. Sigmax supplies the external video schedule. ComfyUI's H3 model
+registration or an upstream `MiniMaxH3SigmaShift` supplies the model's matching video/audio
+shifts and leaves audio remapping with the model.
 
 The same node now exposes a BasicScheduler-style selector with the fixed order `h3_endpoint`,
 `simple`, `sgm_uniform`, `karras`, `exponential`, `ddim_uniform`, `beta`, `normal`,
@@ -146,11 +143,15 @@ persist latent/RNG state, or claim real-model quality or acceleration.
 - HunyuanImage 2.1 model weights remain under Tencent's community license and are not distributed by
   Sigmax; this package does not include model code, weights, encoders, or conditioning.
 - MiniMax H3 `h3_endpoint` workflows use the Sigmax external video schedule without a `MODEL`
-  input. For any of the nine native choices, connect the model after upstream
-  `MiniMaxH3SigmaShift`; keep its video/audio values aligned at Base `12.0`/`3.0` or the exact
-  selected experimental Turbo recipe values. Do not add a separate `BasicScheduler`, apply
-  another shift, or change only the model-side controls. The node fails closed for missing or
-  incompatible models and does not expose arbitrary H3 shift overrides.
+  input. For any native choice, connect a model whose effective video/audio shifts match Base
+  `12.0`/`3.0` or the selected experimental Turbo recipe. On 0.47.0, the native Base model
+  supplies those defaults. When the recipe requires different values, place `MiniMaxH3SigmaShift`
+  after the final model or LoRA selection. Use a single scheduler and let the recipe determine
+  the effective shifts. Missing and incompatible models are rejected.
+- The PDD image node requires checkpoint-native H3-Image sampling for either six-step recipe. Its
+  Simple option checks the 0.47.0 host output against the fixed reference vector. The eight-step
+  P-Image-OSS option requires the user-selected LoRA and an explicit pair of `1.0` shifts. The
+  node validates sampling ownership and records the LoRA identity as user-asserted.
 - Anima applies one fixed rational `3.0` shift and rejects already-shifted composition. The node
   does not load Anima weights, run conditioning, or establish image-quality or prompt-adherence claims;
   Anima weight files remain under CircleStone Labs and applicable derivative licenses.
@@ -182,7 +183,7 @@ To restore legacy behavior, select the prior mode and its original inputs; keep 
 source and remove any extra time-shift patch. Qwen 2.1 uses a separate node/profile identity. Before
 removing that node or rolling back this extension, replace its schedule connection with a supported
 upstream 2.1 schedule and save the workflow; old Sigmax versions cannot deserialize the new node ID.
-The three new examples are model-free schedule construction resources, indexed separately from
+The three Qwen examples are model-free schedule construction resources, indexed separately from
 the 34 frozen predecessor workflows. Their presence does not establish model or image-quality parity.
 
 ### Evidence boundaries

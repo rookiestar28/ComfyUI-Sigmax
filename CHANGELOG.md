@@ -7,8 +7,51 @@ tracked independently from the frozen profile-schema version.
 
 ## [Unreleased]
 
+## [1.1.7]
+
 ### Added
 
+- Added `Sigmax.MiniMaxH3PDDImageSigmaScheduler`, the 26th namespaced node. It exposes the
+  official six-step MiniMax H3 Image schedule, a distinct six-step ComfyUI Simple schedule,
+  and the official eight-step P-Image-OSS schedule. Each recipe returns `SIGMAS` and
+  `schedule_info` with profile provenance, model sampling ownership, and an output fingerprint.
+- Packaged two model-free custom-sampling templates. The H3-Image template uses Euler, and the
+  P-Image-OSS template uses ER-SDE. Both leave model and other workflow inputs for the user.
+- Added independent float32 and float64 golden vectors for all three fixed grids, along with
+  checks for incompatible model sampling, checkpoint grids, recipes, and shift settings.
+  Both six-step recipes require the native H3-Image PDD model. P-Image-OSS requires the matching
+  user-supplied LoRA and both effective H3 shifts set to `1.0`.
+
+### Improved
+
+- Qualified exact ComfyUI 0.47.0 on Windows CPU for model-free node registration, general schedule
+  and Krea 2 conditioning workflows, all nine MiniMax H3 AV native scheduler choices, and the
+  original Qwen Image and Qwen Image 2.1 nodes. Existing saved Qwen modes, defaults, widget order,
+  and numerical behavior are preserved. ComfyUI 0.29.0 remains the pinned general baseline.
+- Validated MiniMax H3 AV native model ownership and effective shifts on 0.47.0. The upstream
+  Base defaults are video `12.0` and audio `3.0`. Recipes that need different values can apply an
+  explicit upstream shift after the final model or LoRA selection. The pure `h3_endpoint` default
+  retains its existing schedule, and the AV adapter rejects H3 Image sampling.
+- Verified all three PDD recipes and ownership rejection paths on exact ComfyUI 0.47.0 using
+  Windows CPU fixtures. ComfyUI 0.30.0 has PDD node registration coverage. The 0.47.0 Simple
+  path verifies the native scheduler's output against the qualified six-step grid.
+- Updated package and Registry inventories, source provenance, and Windows/WSL compatibility
+  and co-installation evidence for the new node and templates. The release checks bind the
+  reviewed artifacts to the shipped sources and verify import from a renamed node directory.
+- Corrected the copyright holder's GitHub handle in the MIT license.
+
+See the [compatibility guide](https://github.com/rookiestar28/ComfyUI-Sigmax/blob/v1.1.7/docs/COMPATIBILITY.md)
+for exact host and profile coverage. Host checks use model-free CPU fixtures. Use your own weights,
+conditioning, noise, and latents for generation in ComfyUI.
+
+## [1.1.3] - 2026-10-08
+
+This entry summarizes the changes delivered since 1.0.0 through version 1.1.3.
+
+### Added
+
+- A separate Qwen Image 2.1 schedule node with native and dynamic recipes, explicit target
+  dimensions or tokens, and model-free examples.
 - A separate ComfyUI-optimized Wan Animate 2 14B framework-reference profile for the exact
   Comfy-hosted model and step-distilled LoRA. It reproduces the 480P `LCM + simple + 6` recipe with
   CFG 1.0 and shift `5.0`; 81 frames is retained as tested chunk guidance rather than a hard host
@@ -50,9 +93,9 @@ tracked independently from the frozen profile-schema version.
 - Source-qualified LTXV 0.9.8, LTX-2 19B, and LTX-2.3 22B schedules with
   `Sigmax.LTXSigmaScheduler`, separating adaptive Dev token shifts from immutable distilled Stage
   1/2 vectors.
-- Original Qwen Image schedule modes with `Sigmax.QwenImageSigmaScheduler`: pinned ComfyUI fixed
-  shift `1.15` and Diffusers dynamic shift with required `image_seq_len`. Later Qwen variants are
-  outside this support claim.
+- Original Qwen Image schedule modes with `Sigmax.QwenImageSigmaScheduler`: legacy ComfyUI fixed
+  ratio `1.15`, explicit ComfyUI-native exponential mu `1.15`, and Diffusers dynamic shift with
+  required `image_seq_len`.
 - HunyuanImage 2.1 Base and Distilled schedules with `Sigmax.HunyuanImage21SigmaScheduler`,
   explicit fixed shifts `5.0`/`4.0`, separate recipes, and fail-closed variant selection. The
   Distilled lane remains publisher-schedule-only without native-host qualification.
@@ -109,11 +152,7 @@ tracked independently from the frozen profile-schema version.
 
 ### Changed
 
-- Qualified the unreleased tree on exact ComfyUI 0.47.0 for model-free Windows CPU node
-  registration, general schedule and Krea 2 conditioning workflows, all nine MiniMax H3 AV
-  native scheduler choices, and both Qwen Image nodes. The existing exact host pins and
-  versioned schedule behavior are retained.
-- Finalized the unreleased `Sigmax.MiniMaxH3SigmaScheduler` input contract by removing the
+- Finalized the `Sigmax.MiniMaxH3SigmaScheduler` input contract by removing the
   user-visible `already_shifted` option. H3 schedules always enter through the unshifted input
   path, while the pure core retains its fail-closed double-shift guard. Workflows saved from an
   earlier development build may need the H3 scheduler node refreshed or recreated; numerical
@@ -125,7 +164,7 @@ tracked independently from the frozen profile-schema version.
   and test-governance wording can evolve without line-count, heading, link-layout, or narrative
   string assertions; executable APIs, schemas, CI workflows, packaging, security, and release
   artifacts remain tested at their source boundaries.
-- MiniMax H3 Base's unreleased public scheduler and workflow contract now names the control
+- MiniMax H3 Base's public scheduler and workflow contract names the control
   `steps`: `steps=N` constructs `N+1` endpoint-inclusive Diffusers video sigmas and reports
   `N` transitions/model evaluations. Existing development workflows using `grid_points` or the
   removed `already_shifted` widget must refresh/recreate that node; the source-facing parity

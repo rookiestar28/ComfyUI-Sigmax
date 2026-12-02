@@ -59,6 +59,9 @@ Current implemented scope:
   allow/warn/reject outcomes without claiming native advanced-workflow execution.
 - M4-13 native Windows requalification of the public H3 `steps` schema on exact pinned ComfyUI
   0.30.0, including first/repeat H1 and explicit FL2VA/Ref2VA H2 execution.
+- Exact ComfyUI 0.47.0 Windows CPU coverage for model-free H3 AV and Qwen Image schedules, plus
+  first/repeat H1/H2 for the three H3 PDD Image recipes and their model ownership checks.
+  Exact 0.30.0 provides H1 registration for the PDD Image node.
 - M4-13 is closed from passing local WSL/native Windows and pinned-host evidence. GitHub Actions
   hosted CI was explicitly waived for that item on 2026-08-06 because the quota was exhausted;
   no hosted result is claimed. This item-level waiver does not authorize model-weight/GPU

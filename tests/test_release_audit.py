@@ -99,6 +99,9 @@ def test_builtin_provenance_layers_and_licenses_are_distinct() -> None:
         "lumina2.v2.official@1",
         "minimax-h3.base_fl2va@1",
         "minimax-h3.base_ref2va@1",
+        "minimax_h3_image.comfyui_simple_pdd6@1",
+        "minimax_h3_image.official_pdd6@1",
+        "p_image_oss.official_grid8@1",
         "qwen_image.comfy-fixed.official@1",
         "qwen_image.comfy-native.framework-reference@1",
         "qwen_image.diffusers-dynamic.framework-reference@1",
@@ -130,8 +133,29 @@ def test_builtin_provenance_layers_and_licenses_are_distinct() -> None:
         "z_image.base.official@1",
         "z_image.turbo.official@1",
     ]
+    pdd_licenses = {
+        "minimax_h3_image.comfyui_simple_pdd6@1": {
+            "GPL-3.0-only",
+            "LicenseRef-MiniMax-H3-Image-Community",
+        },
+        "minimax_h3_image.official_pdd6@1": {
+            "Apache-2.0",
+            "LicenseRef-MiniMax-H3-Image-Community",
+        },
+        "p_image_oss.official_grid8@1": {
+            "GPL-3.0-only",
+            "LicenseRef-MiniMax-H3-Community",
+        },
+    }
     for row in rows:
-        if row["profile_key"].startswith("auraflow."):
+        if row["profile_key"] in pdd_licenses:
+            assert row["resource_counts"] == {
+                "frameworks": 1,
+                "model_weights": 1,
+                "software_sources": 1,
+            }
+            assert set(row["license_identifiers"]) == pdd_licenses[row["profile_key"]]
+        elif row["profile_key"].startswith("auraflow."):
             assert row["resource_counts"] == {
                 "frameworks": 2,
                 "model_weights": 1,

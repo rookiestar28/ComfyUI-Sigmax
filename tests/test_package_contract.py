@@ -20,7 +20,7 @@ class PackageContractTests(unittest.TestCase):
 
         project = metadata["project"]
         self.assertEqual("comfyui-sigmax", project["name"])
-        self.assertEqual("1.1.7", project["version"])
+        self.assertEqual("1.1.8", project["version"])
         self.assertEqual(">=3.10", project["requires-python"])
         self.assertEqual([], project["dependencies"])
         self.assertEqual("MIT", project["license"])
@@ -170,7 +170,7 @@ class PackageContractTests(unittest.TestCase):
         package = importlib.import_module("comfyui_sigmax")
         self.addCleanup(sys.modules.pop, "comfyui_sigmax", None)
 
-        self.assertEqual("1.1.7", package.__version__)
+        self.assertEqual("1.1.8", package.__version__)
         self.assertEqual(
             [
                 "Sigmax.AdvancedFlowMatchScheduler",

@@ -7,6 +7,35 @@ tracked independently from the frozen profile-schema version.
 
 ## [Unreleased]
 
+## [1.1.8]
+
+### Added
+
+- Added a `custom` Turbo option to `Sigmax.MiniMaxH3SigmaScheduler` for MiniMax H3 Turbo and
+  distilled LoRAs. Two optional inputs, appended after the existing widgets, set the LoRA's video
+  shift and an optional list of unshifted sigma knots; the step count comes from `steps` and the
+  audio shift stays `3.0`. `Sigmax.AdvancedFlowMatchScheduler` is no longer needed for these LoRAs.
+- Added two publisher-declared presets, `h3.ref2va.lightx2v-turbo-8-v1.0-768p` and
+  `h3.pika-h3-flex-6-v1`, with pinned source revisions in `schedule_info`.
+- `schedule_info` records the declared schedule, its provenance, and the
+  `ModelSamplingMiniMaxH3` shift values the model must use.
+
+### Improved
+
+- Existing node IDs, recipes, widget order, saved-workflow values, sigma vectors, info strings and
+  fingerprints are unchanged. A custom uniform schedule reproduces each existing Turbo recipe
+  exactly.
+- Native scheduler choices accept a custom or preset schedule only with a model already shifted to
+  the declared values, and reject explicit knots. Invalid shifts or knots, step mismatches,
+  conflicting selections and unused custom inputs fail with a reason code.
+- Verified the new options with model-free Windows CPU checks on exact ComfyUI 0.47.0 (endpoint
+  schedule and all nine native schedulers) and 0.30.0 (endpoint schedule), and re-ran the existing
+  0.47.0 H3 native scheduler matrix.
+- Refreshed the Windows/WSL compatibility, co-installation and Registry evidence for the release.
+
+See the [compatibility guide](https://github.com/rookiestar28/ComfyUI-Sigmax/blob/v1.1.8/docs/COMPATIBILITY.md)
+for exact host and profile coverage.
+
 ## [1.1.7]
 
 ### Added

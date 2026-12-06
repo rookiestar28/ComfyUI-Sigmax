@@ -45,7 +45,7 @@ def test_packaged_matrix_has_exact_schema_identity_and_coverage() -> None:
     assert projection["schema"] == NUMERICAL_BENCHMARK_MATRIX_SCHEMA
     assert (
         matrix.matrix_fingerprint
-        == "sha256:c11c7b544b0b55d3301d29bb5b66723b06dae5851b96f0fa456a41e148aa4424"
+        == "sha256:256ca0416d262c551c37332287c3392a0a0b9d81328b74eee4388d9de9fb2a6f"
     )
     assert len(results) == 42
     assert projection["coverage"] == {

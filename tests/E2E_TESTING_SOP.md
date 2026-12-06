@@ -62,6 +62,10 @@ Current implemented scope:
 - Exact ComfyUI 0.47.0 Windows CPU coverage for model-free H3 AV and Qwen Image schedules, plus
   first/repeat H1/H2 for the three H3 PDD Image recipes and their model ownership checks.
   Exact 0.30.0 provides H1 registration for the PDD Image node.
+- The `--minimax-h3-custom-only` lane gives first/repeat H1/H2 for the H3 custom and preset Turbo
+  schedules: endpoint, knot and slice cases, all nine native schedulers with declared shifts, and
+  three rejections on exact 0.47.0; H1 and the endpoint cases on exact 0.30.0. A report-only
+  probe compares float32 values and the exact `schedule_info` with the in-process result.
 - M4-13 is closed from passing local WSL/native Windows and pinned-host evidence. GitHub Actions
   hosted CI was explicitly waived for that item on 2026-08-06 because the quota was exhausted;
   no hosted result is claimed. This item-level waiver does not authorize model-weight/GPU

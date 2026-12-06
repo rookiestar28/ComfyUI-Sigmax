@@ -1,6 +1,6 @@
 # Compatibility
 
-This page records the supported profiles and validated hosts for ComfyUI-Sigmax 1.1.7.
+This page records the supported profiles and validated hosts for ComfyUI-Sigmax 1.1.8.
 Historical workflow fixtures retain the package and host versions recorded when they were built.
 
 ## Environment
@@ -12,7 +12,7 @@ Historical workflow fixtures retain the package and host versions recorded when 
 | General validated host baseline | ComfyUI 0.29.0 (pinned known-good lane) |
 | ComfyUI 0.47.0 qualification | Exact 0.47.0 on Windows CPU covers node registration, model-free schedule and conditioning workflows, MiniMax H3 AV native schedulers, H3 Image and P-Image-OSS, and both Qwen Image nodes |
 | Prior Wan qualification lane | ComfyUI 0.32.0 on Windows (model-free H1/H2 registration, schema, schedule, and metadata checks) |
-| MiniMax H3 AV qualified host roles | Exact 0.47.0 and known-good 0.30.0 have first/repeat model-free matrix evidence for all nine native schedulers. Prior qualification on 0.32.0 and 0.39.0 is retained. |
+| MiniMax H3 AV qualified host roles | Exact 0.47.0 and known-good 0.30.0 have first/repeat model-free matrix evidence for all nine native schedulers. Prior qualification on 0.32.0 and 0.39.0 is retained. The custom and preset Turbo schedules have first/repeat model-free evidence on exact 0.47.0 (endpoint and all nine native schedulers) and 0.30.0 (endpoint). |
 | MiniMax H3 PDD Image qualified host roles | Exact 0.47.0 on Windows CPU covers all three model-free schedule recipes and ownership rejection checks. Exact 0.30.0 covers node registration only. |
 | Qwen Image qualified host roles | Original Qwen Image on exact 0.47.0, 0.39.0 and 0.30.0. Qwen Image 2.1 native and dynamic modes on exact 0.47.0 and 0.39.0. All are model-free Windows CPU checks. |
 | Operating systems covered by project gates | Windows and Linux/WSL |
@@ -144,10 +144,13 @@ persist latent/RNG state, or claim real-model quality or acceleration.
   Sigmax; this package does not include model code, weights, encoders, or conditioning.
 - MiniMax H3 `h3_endpoint` workflows use the Sigmax external video schedule without a `MODEL`
   input. For any native choice, connect a model whose effective video/audio shifts match Base
-  `12.0`/`3.0` or the selected experimental Turbo recipe. On 0.47.0, the native Base model
+  `12.0`/`3.0`, the selected experimental Turbo recipe or preset, or the declared `custom` video
+  shift with audio `3.0`. On 0.47.0, the native Base model
   supplies those defaults. When the recipe requires different values, place `MiniMaxH3SigmaShift`
   after the final model or LoRA selection. Use a single scheduler and let the recipe determine
-  the effective shifts. Missing and incompatible models are rejected.
+  the effective shifts. Missing and incompatible models are rejected. With `h3_endpoint` there is no
+  `MODEL` to check, so a `custom` shift other than `12.0` needs the same value in
+  `MiniMaxH3SigmaShift`; `schedule_info` records it.
 - The PDD image node requires checkpoint-native H3-Image sampling for either six-step recipe. Its
   Simple option checks the 0.47.0 host output against the fixed reference vector. The eight-step
   P-Image-OSS option requires the user-selected LoRA and an explicit pair of `1.0` shifts. The

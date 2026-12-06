@@ -133,7 +133,7 @@ def test_protocol_binds_numerical_matrix_and_declares_unapproved_heavy_state() -
     assert (
         projection["numerical_prerequisite"]
         == {
-            "matrix_fingerprint": "sha256:c11c7b544b0b55d3301d29bb5b66723b06dae5851b96f0fa456a41e148aa4424",  # pragma: allowlist secret
+            "matrix_fingerprint": "sha256:256ca0416d262c551c37332287c3392a0a0b9d81328b74eee4388d9de9fb2a6f",  # pragma: allowlist secret
             "required_status": "PASS",
             "schema": "sigmax.numerical-benchmark-matrix/1",
         }

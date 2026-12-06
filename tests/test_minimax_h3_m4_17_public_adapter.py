@@ -11,6 +11,7 @@ import pytest
 from comfyui_sigmax.adapters import minimax_h3_scheduler as adapter
 from comfyui_sigmax.nodes.minimax_h3_sigma_scheduler import (
     MINIMAX_H3_TURBO_RECIPE_CHOICES,
+    MINIMAX_H3_TURBO_SELECTOR_CHOICES,
     MiniMaxH3SigmaScheduler,
     build_minimax_h3_sigma_schedule,
 )
@@ -145,8 +146,20 @@ def test_public_schema_appends_exact_scheduler_and_model_without_moving_legacy_w
     inputs = MiniMaxH3SigmaScheduler.INPUT_TYPES()
     optional = inputs["optional"]
 
-    assert tuple(optional) == ("turbo", "recipe_id", "scheduler", "model")
-    assert optional["turbo"][0] == MINIMAX_H3_TURBO_RECIPE_CHOICES
+    # M4-25 appends two custom-only widgets after every legacy input.
+    assert tuple(optional) == (
+        "turbo",
+        "recipe_id",
+        "scheduler",
+        "model",
+        "custom_video_shift",
+        "custom_sigma_knots",
+    )
+    assert optional["turbo"][0] == MINIMAX_H3_TURBO_SELECTOR_CHOICES
+    assert (
+        MINIMAX_H3_TURBO_SELECTOR_CHOICES[: len(MINIMAX_H3_TURBO_RECIPE_CHOICES)]
+        == MINIMAX_H3_TURBO_RECIPE_CHOICES
+    )
     assert optional["recipe_id"][0] == MINIMAX_H3_TURBO_RECIPE_CHOICES
     assert optional["scheduler"][0] == MINIMAX_H3_SCHEDULER_CHOICES
     assert cast(dict[str, object], optional["scheduler"][1])["default"] == (

@@ -26,6 +26,12 @@ from comfyui_sigmax.profiles.minimax_h3 import (
 from comfyui_sigmax.profiles.minimax_h3_acceleration import (
     MINIMAX_H3_ACCELERATION_RECIPES,
 )
+from comfyui_sigmax.profiles.minimax_h3_custom import (
+    MINIMAX_H3_CUSTOM_MAX_VIDEO_SHIFT,
+    MINIMAX_H3_CUSTOM_MIN_VIDEO_SHIFT,
+    MINIMAX_H3_CUSTOM_SELECTOR,
+    MINIMAX_H3_TURBO_PRESET_IDS,
+)
 
 MINIMAX_H3_SCHEDULER_CONTRACT_SCHEMA_ID: Final = "sigmax.minimax-h3-ten-scheduler-contract/1"
 MINIMAX_H3_SCHEDULER_CONTRACT_SCHEMA_VERSION: Final = "1"
@@ -312,6 +318,9 @@ class MiniMaxH3QualifiedSchedulerRequest:
     host_revision: str | None
     sampling_api: MiniMaxH3SamplingAPI | None
     contract_fingerprint: str
+    # M4-25: a custom or preset declaration that owns the expected video shift; None keeps the
+    # accepted Base/recipe identity and its exact fingerprint preimage.
+    declared_lane: str | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -334,6 +343,7 @@ class MiniMaxH3SchedulerResultValidation:
     start_step: int
     end_step: int
     output_fingerprint: str
+    declared_lane: str | None = None
 
 
 def _scheduler_contract(
@@ -494,8 +504,48 @@ def _schedule_fingerprint(
         "terminal_value": float_to_ieee_hex(raw_values[-1], precision),
         "video_shift": float_to_ieee_hex(qualification.expected_video_shift, "float64"),
     }
+    # IMPORTANT: add the M4-25 declared identity only when present.  An unconditional key would
+    # rename every accepted Base/recipe result fingerprint.
+    if qualification.declared_lane is not None:
+        projection["declared_lane"] = qualification.declared_lane
     encoded = json.dumps(projection, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return f"sha256:{hashlib.sha256(encoded).hexdigest()}"
+
+
+def _is_declared_lane(value: object) -> bool:
+    return value == MINIMAX_H3_CUSTOM_SELECTOR or value in MINIMAX_H3_TURBO_PRESET_IDS
+
+
+def _is_declared_shift(value: object) -> bool:
+    return (
+        isinstance(value, float)
+        and math.isfinite(value)
+        and MINIMAX_H3_CUSTOM_MIN_VIDEO_SHIFT <= value <= MINIMAX_H3_CUSTOM_MAX_VIDEO_SHIFT
+    )
+
+
+def _declared_video_shift(
+    *, declared_lane: object, declared_video_shift: object, recipe_id: object
+) -> float | None:
+    if declared_lane is None and declared_video_shift is None:
+        return None
+    if recipe_id is not None or not _is_declared_lane(declared_lane):
+        raise MiniMaxH3SchedulerContractError(
+            MiniMaxH3SchedulerReasonCode.UNSUPPORTED_RECIPE,
+            "a declared custom or preset schedule excludes a recipe and needs a known identity",
+        )
+    shift = (
+        float(declared_video_shift)
+        if isinstance(declared_video_shift, (int, float))
+        and not isinstance(declared_video_shift, bool)
+        else None
+    )
+    if shift is None or not _is_declared_shift(shift):
+        raise MiniMaxH3SchedulerContractError(
+            MiniMaxH3SchedulerReasonCode.SHIFT_MISMATCH,
+            "a declared schedule needs a finite video shift inside the custom bounds",
+        )
+    return shift
 
 
 def qualify_minimax_h3_scheduler_request(
@@ -506,11 +556,18 @@ def qualify_minimax_h3_scheduler_request(
     recipe_id: str | None = None,
     host_revision: str | None = None,
     available_handlers: tuple[str, ...] | None = None,
+    declared_lane: str | None = None,
+    declared_video_shift: float | None = None,
 ) -> MiniMaxH3QualifiedSchedulerRequest:
     """Fail closed before a future adapter selects a pure or host-native implementation."""
 
     contract = _scheduler_contract(scheduler)
     selected_steps = _require_steps(contract, steps)
+    declared_shift = _declared_video_shift(
+        declared_lane=declared_lane,
+        declared_video_shift=declared_video_shift,
+        recipe_id=recipe_id,
+    )
     recipe = None
     if recipe_id is not None:
         recipe = _RECIPES_BY_ID.get(recipe_id)
@@ -526,6 +583,8 @@ def qualify_minimax_h3_scheduler_request(
             )
 
     expected_video_shift = MINIMAX_H3_VIDEO_SHIFT if recipe is None else recipe.video_shift
+    if declared_shift is not None:
+        expected_video_shift = declared_shift
     expected_audio_shift = MINIMAX_H3_AUDIO_SHIFT if recipe is None else recipe.audio_shift
 
     if contract.model_policy is MiniMaxH3ModelPolicy.FORBIDDEN:
@@ -549,6 +608,7 @@ def qualify_minimax_h3_scheduler_request(
             host_revision=None,
             sampling_api=None,
             contract_fingerprint=minimax_h3_scheduler_contract_fingerprint(),
+            declared_lane=declared_lane,
         )
 
     if model_sampling is None:
@@ -613,6 +673,7 @@ def qualify_minimax_h3_scheduler_request(
         host_revision=host.revision,
         sampling_api=model_sampling.sampling_api,
         contract_fingerprint=minimax_h3_scheduler_contract_fingerprint(),
+        declared_lane=declared_lane,
     )
 
 
@@ -656,6 +717,17 @@ def _validate_qualification(
             _result_error(
                 MiniMaxH3SchedulerReasonCode.RESULT_QUALIFICATION_INVALID,
                 "qualified request recipe steps or shifts drifted",
+            )
+    elif qualification.declared_lane is not None:
+        if (
+            not _is_declared_lane(qualification.declared_lane)
+            or qualification.recipe_task is not None
+            or qualification.expected_audio_shift != MINIMAX_H3_AUDIO_SHIFT
+            or not _is_declared_shift(qualification.expected_video_shift)
+        ):
+            _result_error(
+                MiniMaxH3SchedulerReasonCode.RESULT_QUALIFICATION_INVALID,
+                "qualified declared request identity drifted",
             )
     elif (
         qualification.recipe_task is not None
@@ -739,6 +811,7 @@ def validate_minimax_h3_scheduler_result(
         model_task=selected.model_task,
         sampling_api=selected.sampling_api,
         recipe_id=selected.recipe_id,
+        declared_lane=selected.declared_lane,
         raw_count=len(raw_values),
         basic_scheduler_count=len(normalized),
         basic_scheduler_sigmas=normalized,

@@ -225,7 +225,7 @@ class MiniMaxH3NativeScheduleResult:
 
     def projection(self) -> dict[str, object]:
         selected = self.validation
-        return {
+        projection: dict[str, object] = {
             "schema": "sigmax.minimax-h3-native-scheduler-adapter/1",
             "owner": "comfyui_native",
             "scheduler": selected.scheduler,
@@ -258,6 +258,10 @@ class MiniMaxH3NativeScheduleResult:
                 "output": selected.output_fingerprint,
             },
         }
+        # IMPORTANT: only an M4-25 declared lane adds this key; accepted projections keep their bytes.
+        if selected.declared_lane is not None:
+            projection["declared_lane"] = selected.declared_lane
+        return projection
 
 
 def build_minimax_h3_native_schedule(
@@ -269,6 +273,8 @@ def build_minimax_h3_native_schedule(
     start_step: object,
     end_step: object,
     recipe_id: str | None,
+    declared_lane: str | None = None,
+    declared_video_shift: float | None = None,
 ) -> MiniMaxH3NativeScheduleResult:
     """Validate and delegate one native schedule without copying host scheduler math."""
 
@@ -318,6 +324,8 @@ def build_minimax_h3_native_schedule(
         recipe_id=recipe_id,
         host_revision=host.revision,
         available_handlers=handlers,
+        declared_lane=declared_lane,
+        declared_video_shift=declared_video_shift,
     )
     calculate_sigmas = getattr(samplers_module, "calculate_sigmas", None)
     if not callable(calculate_sigmas):

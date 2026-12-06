@@ -30,6 +30,23 @@ from comfyui_sigmax.profiles.minimax_h3 import (
     MiniMaxH3Variant,
     build_minimax_h3_schedule,
 )
+from comfyui_sigmax.profiles.minimax_h3_custom import (
+    MINIMAX_H3_CUSTOM_DEFAULT_KNOTS,
+    MINIMAX_H3_CUSTOM_DEFAULT_VIDEO_SHIFT,
+    MINIMAX_H3_CUSTOM_MAX_VIDEO_SHIFT,
+    MINIMAX_H3_CUSTOM_MIN_VIDEO_SHIFT,
+    MINIMAX_H3_CUSTOM_SCHEMA_ID,
+    MINIMAX_H3_CUSTOM_SELECTOR,
+    MINIMAX_H3_TURBO_PRESET_IDS,
+    MiniMaxH3CustomDeclaration,
+    MiniMaxH3CustomError,
+    MiniMaxH3CustomReasonCode,
+    build_minimax_h3_custom_schedule,
+    declare_minimax_h3_custom_schedule,
+    declare_minimax_h3_preset_schedule,
+    get_minimax_h3_turbo_preset,
+    require_minimax_h3_custom_inputs_unused,
+)
 from comfyui_sigmax.profiles.minimax_h3_scheduler_contract import (
     MINIMAX_H3_DEFAULT_SCHEDULER,
     MINIMAX_H3_SCHEDULER_CHOICES,
@@ -56,6 +73,13 @@ _FL2VA_MODE: Final = "H3 Base FL2VA"
 _REF2VA_MODE: Final = "H3 Base Ref2VA"
 _MODES: Final = (_FL2VA_MODE, _REF2VA_MODE)
 MINIMAX_H3_TURBO_RECIPE_CHOICES: Final = ("disabled", *MINIMAX_H3_TURBO_RECIPE_IDS)
+# IMPORTANT: the legacy tuple stays an exact prefix and `recipe_id` keeps the legacy tuple.
+# Saved workflows store combo strings, but reordering would still reshuffle existing menus.
+MINIMAX_H3_TURBO_SELECTOR_CHOICES: Final = (
+    *MINIMAX_H3_TURBO_RECIPE_CHOICES,
+    *MINIMAX_H3_TURBO_PRESET_IDS,
+    MINIMAX_H3_CUSTOM_SELECTOR,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -67,6 +91,7 @@ class MiniMaxH3SigmaNodeResult:
     sigmas: tuple[float, ...]
     schedule_info_json: str
     recipe_id: str | None = None
+    declaration: MiniMaxH3CustomDeclaration | None = None
 
     def __post_init__(self) -> None:
         if self.variant not in _MODES:
@@ -358,6 +383,167 @@ def _build_turbo_schedule(
     )
 
 
+def _task_for(public_variant: str) -> str:
+    return "fl2va" if public_variant == _FL2VA_MODE else "ref2va"
+
+
+def _is_declared_selector(value: object) -> bool:
+    return value == MINIMAX_H3_CUSTOM_SELECTOR or value in MINIMAX_H3_TURBO_PRESET_IDS
+
+
+def _resolve_declaration(
+    *,
+    public_variant: str,
+    steps: int,
+    turbo: object,
+    recipe_id: object,
+    custom_video_shift: object,
+    custom_sigma_knots: object,
+) -> MiniMaxH3CustomDeclaration | None:
+    """Resolve the M4-25 custom/preset lanes; legacy selections return None unchanged."""
+
+    if not _is_declared_selector(turbo):
+        require_minimax_h3_custom_inputs_unused(
+            video_shift=custom_video_shift, knots=custom_sigma_knots
+        )
+        return None
+    legacy = _turbo_profile(public_variant=public_variant, selector=recipe_id)
+    if legacy is not None:
+        raise ScheduleContractError(
+            f"MiniMax H3 Turbo selectors conflict: turbo={turbo!r} and recipe_id={legacy[0]!r}"
+        )
+    task = _task_for(public_variant)
+    if turbo == MINIMAX_H3_CUSTOM_SELECTOR:
+        return declare_minimax_h3_custom_schedule(
+            task=task,
+            steps=steps,
+            video_shift=custom_video_shift,
+            knots=custom_sigma_knots,
+        )
+    require_minimax_h3_custom_inputs_unused(
+        video_shift=custom_video_shift, knots=custom_sigma_knots
+    )
+    return declare_minimax_h3_preset_schedule(preset_id=turbo, task=task, steps=steps)
+
+
+def _build_declared_schedule(
+    *,
+    public_variant: str,
+    declaration: MiniMaxH3CustomDeclaration,
+    start_step: object,
+    end_step: object,
+) -> MiniMaxH3SigmaNodeResult:
+    complete = build_minimax_h3_custom_schedule(declaration)
+    available_steps = declaration.steps
+    start, end = _slice_bounds(
+        start_step=start_step,
+        end_step=end_step,
+        available_steps=available_steps,
+    )
+    output = slice_step_range(complete.video_sigmas, start_step=start, end_step=end)
+    effective_end = available_steps if end is None else end
+    is_preset = declaration.lane == "preset"
+    declared: dict[str, object] = {
+        "audio_shift": declaration.audio_shift,
+        "audio_shift_ownership": "model_owned_fixed",
+        "evidence_level": "community_recommended" if is_preset else "modified",
+        "grid": declaration.grid,
+        "host_shift_verified": False,
+        "id": declaration.declaration_id,
+        "knots": None if declaration.knots is None else list(declaration.knots),
+        "lane": declaration.lane,
+        "lora_identity": "unverified",
+        "provenance": "publisher_declared" if is_preset else "user_declared",
+        "required_host_patch": {
+            "host_default_matches": declaration.video_shift == MINIMAX_H3_VIDEO_SHIFT,
+            "node": "MiniMaxH3SigmaShift",
+            "shift_audio": declaration.audio_shift,
+            "shift_video": declaration.video_shift,
+        },
+        "schema": MINIMAX_H3_CUSTOM_SCHEMA_ID,
+        "steps": declaration.steps,
+        "task": declaration.task,
+        "video_shift": declaration.video_shift,
+    }
+    if is_preset:
+        preset = get_minimax_h3_turbo_preset(declaration.declaration_id)
+        declared["publisher_sampler_note"] = preset.publisher_sampler
+        declared["sources"] = [
+            {"revision": source.revision, "statement": source.statement, "url": source.url}
+            for source in preset.sources
+        ]
+    info: dict[str, object] = {
+        "audio": {
+            "derivative": "model_native",
+            "ownership": "model_native",
+            "shift": declaration.audio_shift,
+            "video_mapping": "paired_coordinate_inversion",
+        },
+        "counts": {
+            "effective_grid_points": len(complete.video_sigmas),
+            "effective_model_evaluations": available_steps,
+            "effective_steps": available_steps,
+            "effective_transitions": available_steps,
+            "requested_grid_points": declaration.steps + 1,
+            "requested_model_evaluations": declaration.steps,
+            "requested_steps": declaration.steps,
+            "requested_transitions": declaration.steps,
+        },
+        "declared_schedule": declared,
+        "experimental": {
+            "enabled": True,
+            "evidence": declared["evidence_level"],
+            "promotion": "not_claimed",
+            "scope": "community_unofficial_turbo_lora",
+            "selector": "turbo",
+        },
+        "fingerprints": {
+            "complete": complete.fingerprint,
+            "output": sigma_output_fingerprint(output, domain=SigmaDomain.UNIT_FLOW),
+        },
+        "lane": (
+            "publisher_declared_direct_ratio_endpoint_inclusive"
+            if is_preset
+            else "user_declared_direct_ratio_endpoint_inclusive"
+        ),
+        "license_boundary": "code_only_no_weight_or_lora_redistribution",
+        "mode": "turbo_preset_publisher_declared" if is_preset else "turbo_custom_user_declared",
+        "schema": MINIMAX_H3_SIGMA_NODE_SCHEMA_ID,
+        "shift": {
+            "audio": declaration.audio_shift,
+            "kind": "direct_ratio",
+            "transform_order": "unshifted_grid_then_single_video_audio_direct_ratio_then_terminal_zero",
+            "video": declaration.video_shift,
+        },
+        "slicing": {
+            "available_steps": available_steps,
+            "end_step": effective_end,
+            "output_steps": len(output) - 1,
+            "start_step": start,
+        },
+        "timestep": {
+            "clean": 1.0,
+            "convention": "t_equals_one_minus_sigma",
+            "terminal_sigma": 0.0,
+        },
+        "warnings": [
+            "publisher_declared_schedule_not_artifact_verified"
+            if is_preset
+            else "user_declared_schedule_not_source_qualified",
+            "lora_identity_not_checked",
+            "audio_schedule_follows_host_video_shift",
+            "sampler_is_user_selected",
+        ],
+    }
+    return MiniMaxH3SigmaNodeResult(
+        variant=public_variant,
+        domain=SigmaDomain.UNIT_FLOW,
+        sigmas=output,
+        schedule_info_json=_canonical_info(info),
+        declaration=declaration,
+    )
+
+
 def build_minimax_h3_sigma_schedule(
     *,
     variant: object,
@@ -366,6 +552,8 @@ def build_minimax_h3_sigma_schedule(
     end_step: object,
     recipe_id: object = None,
     turbo: object = None,
+    custom_video_shift: object = None,
+    custom_sigma_knots: object = None,
 ) -> MiniMaxH3SigmaNodeResult:
     """Build and slice the explicit Diffusers endpoint lane without host imports.
 
@@ -375,6 +563,21 @@ def build_minimax_h3_sigma_schedule(
 
     public_variant, selected_variant, base_profile = _variant(variant)
     requested_steps = _steps(steps)
+    declaration = _resolve_declaration(
+        public_variant=public_variant,
+        steps=requested_steps,
+        turbo=turbo,
+        recipe_id=recipe_id,
+        custom_video_shift=custom_video_shift,
+        custom_sigma_knots=custom_sigma_knots,
+    )
+    if declaration is not None:
+        return _build_declared_schedule(
+            public_variant=public_variant,
+            declaration=declaration,
+            start_step=start_step,
+            end_step=end_step,
+        )
     selected_turbo = _resolve_turbo_profile(
         public_variant=public_variant,
         turbo=turbo,
@@ -487,12 +690,18 @@ def _native_node_result(
     if not isinstance(warnings, list):
         raise ScheduleContractError("MiniMax H3 warning metadata is malformed")
     warnings.append("experimental_comfyui_native_scheduler_not_official_minimax")
+    declared = info.get("declared_schedule")
+    if compatibility_result.declaration is not None:
+        if not isinstance(declared, dict):
+            raise ScheduleContractError("MiniMax H3 declared metadata is malformed")
+        declared["host_shift_verified"] = True
     return MiniMaxH3SigmaNodeResult(
         variant=compatibility_result.variant,
         domain=SigmaDomain.UNIT_FLOW,
         sigmas=validation.output_sigmas,
         schedule_info_json=_canonical_info(info),
         recipe_id=compatibility_result.recipe_id,
+        declaration=compatibility_result.declaration,
     )
 
 
@@ -538,12 +747,14 @@ class MiniMaxH3SigmaScheduler:
             },
             "optional": {
                 "turbo": (
-                    MINIMAX_H3_TURBO_RECIPE_CHOICES,
+                    MINIMAX_H3_TURBO_SELECTOR_CHOICES,
                     {
                         "default": "disabled",
                         "tooltip": (
                             "Turbo LoRA (Experimental — community, unsupported). "
-                            "Select an exact recipe; the Scheduler does not load or patch a LoRA."
+                            "Select an exact recipe, a publisher preset, or custom to enter the "
+                            "LoRA's steps, video shift and optional knots; the Scheduler does not "
+                            "load or patch a LoRA."
                         ),
                     },
                 ),
@@ -570,6 +781,32 @@ class MiniMaxH3SigmaScheduler:
                     },
                 ),
                 "model": ("MODEL",),
+                # IMPORTANT: append-only. Widget values are positional in saved UI workflows, so
+                # new widgets must stay after every existing input.
+                "custom_video_shift": (
+                    "FLOAT",
+                    {
+                        "default": MINIMAX_H3_CUSTOM_DEFAULT_VIDEO_SHIFT,
+                        "min": MINIMAX_H3_CUSTOM_MIN_VIDEO_SHIFT,
+                        "max": MINIMAX_H3_CUSTOM_MAX_VIDEO_SHIFT,
+                        "step": 0.01,
+                        "tooltip": (
+                            "Custom only: the LoRA publisher's video shift. Set the same value in "
+                            "ModelSamplingMiniMaxH3 (shift_video, shift_audio 3)."
+                        ),
+                    },
+                ),
+                "custom_sigma_knots": (
+                    "STRING",
+                    {
+                        "default": MINIMAX_H3_CUSTOM_DEFAULT_KNOTS,
+                        "multiline": False,
+                        "tooltip": (
+                            "Custom only: optional unshifted knots from 1 to 0, comma-separated "
+                            "(steps + 1 values). Empty uses the uniform grid."
+                        ),
+                    },
+                ),
             },
         }
 
@@ -583,6 +820,8 @@ class MiniMaxH3SigmaScheduler:
         turbo: object = None,
         scheduler: object = MINIMAX_H3_DEFAULT_SCHEDULER,
         model: object = None,
+        custom_video_shift: object = MINIMAX_H3_CUSTOM_DEFAULT_VIDEO_SHIFT,
+        custom_sigma_knots: object = MINIMAX_H3_CUSTOM_DEFAULT_KNOTS,
     ) -> tuple[object, str]:
         compatibility_result = build_minimax_h3_sigma_schedule(
             variant=variant,
@@ -591,6 +830,8 @@ class MiniMaxH3SigmaScheduler:
             end_step=end_step,
             recipe_id=recipe_id,
             turbo=turbo,
+            custom_video_shift=custom_video_shift,
+            custom_sigma_knots=custom_sigma_knots,
         )
         if scheduler == MINIMAX_H3_DEFAULT_SCHEDULER:
             if model is not None:
@@ -600,6 +841,13 @@ class MiniMaxH3SigmaScheduler:
                 )
             result = compatibility_result
         else:
+            declaration = compatibility_result.declaration
+            if declaration is not None and declaration.knots is not None:
+                raise MiniMaxH3CustomError(
+                    MiniMaxH3CustomReasonCode.CUSTOM_KNOTS_NATIVE_FORBIDDEN,
+                    "explicit knots cannot be honored by a ComfyUI-native scheduler; "
+                    "use h3_endpoint",
+                )
             native_result = build_minimax_h3_native_schedule(
                 model=model,
                 scheduler=scheduler,
@@ -608,6 +856,8 @@ class MiniMaxH3SigmaScheduler:
                 start_step=start_step,
                 end_step=end_step,
                 recipe_id=compatibility_result.recipe_id,
+                declared_lane=None if declaration is None else declaration.declaration_id,
+                declared_video_shift=None if declaration is None else declaration.video_shift,
             )
             result = _native_node_result(
                 compatibility_result=compatibility_result,
@@ -635,6 +885,7 @@ __all__ = [
     "MINIMAX_H3_SIGMA_NODE_ID",
     "MINIMAX_H3_SIGMA_NODE_SCHEMA_ID",
     "MINIMAX_H3_TURBO_RECIPE_CHOICES",
+    "MINIMAX_H3_TURBO_SELECTOR_CHOICES",
     "MiniMaxH3SigmaNodeResult",
     "MiniMaxH3SigmaScheduler",
     "bind_minimax_h3_sigma_output_info",

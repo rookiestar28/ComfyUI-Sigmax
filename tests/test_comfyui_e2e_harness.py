@@ -25,12 +25,17 @@ from comfyui_sigmax.nodes.krea2_sigma_scheduler import (
 )
 from comfyui_sigmax.nodes.lumina2_sigma_scheduler import build_lumina2_sigma_schedule
 from comfyui_sigmax.nodes.minimax_h3_sigma_scheduler import (
+    MINIMAX_H3_TURBO_SELECTOR_CHOICES,
     build_minimax_h3_sigma_schedule,
 )
 from comfyui_sigmax.nodes.raw_workflow_output import build_raw_workflow_output
 from comfyui_sigmax.nodes.sd3_sigma_scheduler import build_sd3_sigma_schedule
 from comfyui_sigmax.nodes.turbo_workflow_output import build_turbo_workflow_output
 from comfyui_sigmax.profiles.minimax_h3 import MINIMAX_H3_COMFYUI_REVISION
+from comfyui_sigmax.profiles.minimax_h3_scheduler_contract import (
+    MINIMAX_H3_NATIVE_SCHEDULERS,
+    MINIMAX_H3_SCHEDULER_CHOICES,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS_PATH = ROOT / "scripts" / "run_comfyui_e2e.py"
@@ -1204,26 +1209,196 @@ def test_minimax_h3_live_schema_requires_exact_ten_scheduler_addition() -> None:
         "linear_quadratic",
         "kl_optimal",
     ]
-    object_info = {
+    object_info = _h3_live_object_info(choices)
+    assert _harness()._verify_minimax_h3_scheduler_live_schema(object_info) == {
+        "custom_inputs": ["custom_video_shift", "custom_sigma_knots"],
+        "model_type": "MODEL",
+        "scheduler_choices": choices,
+        "scheduler_default": "h3_endpoint",
+        "turbo_choices": list(MINIMAX_H3_TURBO_SELECTOR_CHOICES),
+    }
+
+
+def _h3_live_object_info(choices: list[str]) -> dict[str, object]:
+    return {
         "Sigmax.MiniMaxH3SigmaScheduler": {
             "input": {
                 "optional": {
-                    "turbo": [["disabled"], {"default": "disabled"}],
+                    "turbo": [list(MINIMAX_H3_TURBO_SELECTOR_CHOICES), {"default": "disabled"}],
                     "recipe_id": [["disabled"], {"default": "disabled"}],
                     "scheduler": [
                         choices,
                         {"default": "h3_endpoint", "tooltip": "Experimental native choices"},
                     ],
                     "model": ["MODEL"],
+                    "custom_video_shift": [
+                        "FLOAT",
+                        {"default": 12.0, "min": 0.01, "max": 100.0, "step": 0.01},
+                    ],
+                    "custom_sigma_knots": ["STRING", {"default": "", "multiline": False}],
                 }
             }
         }
     }
-    assert _harness()._verify_minimax_h3_scheduler_live_schema(object_info) == {
-        "model_type": "MODEL",
-        "scheduler_choices": choices,
-        "scheduler_default": "h3_endpoint",
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["legacy_order", "turbo_without_custom", "shift_default", "knots_type"],
+)
+def test_minimax_h3_live_schema_rejects_m4_25_drift(mutation: str) -> None:
+    choices = list(MINIMAX_H3_SCHEDULER_CHOICES)
+    object_info = _h3_live_object_info(choices)
+    node = cast(dict[str, Any], object_info["Sigmax.MiniMaxH3SigmaScheduler"])
+    optional = node["input"]["optional"]
+    if mutation == "legacy_order":
+        node["input"]["optional"] = {
+            key: optional[key] for key in ("turbo", "recipe_id", "scheduler", "model")
+        }
+    elif mutation == "turbo_without_custom":
+        optional["turbo"][0] = list(MINIMAX_H3_TURBO_SELECTOR_CHOICES[:-1])
+    elif mutation == "shift_default":
+        optional["custom_video_shift"][1]["default"] = 6.0
+    else:
+        optional["custom_sigma_knots"][0] = "INT"
+    with pytest.raises(ScheduleContractError, match="drifted"):
+        _harness()._verify_minimax_h3_scheduler_live_schema(object_info)
+
+
+def test_minimax_h3_custom_host_cases_are_exact_per_host() -> None:
+    harness = _harness()
+    pinned = harness.build_minimax_h3_custom_host_cases("0.30.0")
+    current = harness.build_minimax_h3_custom_host_cases("0.47.0")
+    assert [case.case_id for case in pinned] == [
+        "custom-uniform-fl2va-8-s6",
+        "preset-ref2v-8",
+        "preset-pika-fl2va",
+        "preset-pika-ref2va",
+        "custom-knots-ref2va-4",
+        "custom-slice-fl2va-8-s6",
+        "reject-custom-input-without-custom",
+    ]
+    assert all(case.model_video_shift is None for case in pinned)
+    assert current[: len(pinned)] == pinned
+    native = [case for case in current if case.scheduler != "h3_endpoint" and not case.reason]
+    assert len(native) == 2 * len(MINIMAX_H3_NATIVE_SCHEDULERS)
+    assert {case.scheduler for case in native} == set(MINIMAX_H3_NATIVE_SCHEDULERS)
+    assert [case.reason for case in current if case.reason] == [
+        "CUSTOM_INPUT_WITHOUT_CUSTOM_MODE",
+        "CUSTOM_KNOTS_NATIVE_FORBIDDEN",
+        "SHIFT_MISMATCH",
+    ]
+    for case in current:
+        prompt = harness.build_minimax_h3_custom_host_prompt(case)
+        inputs = cast(dict[str, Any], prompt["2"])["inputs"]
+        assert ("model" in inputs) is (case.model_video_shift is not None)
+        assert ("1" in prompt) is (case.model_video_shift is not None)
+
+
+def _declared_history(
+    harness: ModuleType, case: Any, *, sigmas: list[float], info: str
+) -> dict[str, object]:
+    trace = json.dumps(
+        {"dtype": "torch.float32", "schedule_info": info, "sigmas": sigmas},
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+    return {
+        "prompt-1": {
+            "prompt": [0, "prompt-1", harness.build_minimax_h3_custom_host_prompt(case), {}, []],
+            "status": {"completed": True, "status_str": "success", "messages": []},
+            "outputs": {"5": {"sigmax_minimax_h3_declared_h2": [trace]}},
+        }
     }
+
+
+def test_minimax_h3_custom_endpoint_history_binds_exact_float32_and_metadata() -> None:
+    harness = _harness()
+    case = harness.build_minimax_h3_custom_host_cases("0.47.0")[4]
+    expected = harness._expected_declared_result(case)
+    values = list(harness._float32_values(expected.sigmas))
+    info = harness.bind_minimax_h3_sigma_output_info(expected, output_sigmas=tuple(values))
+    summary = harness.verify_minimax_h3_custom_host_history(
+        _declared_history(harness, case, sigmas=values, info=info),
+        prompt_id="prompt-1",
+        case=case,
+    )
+    assert summary["status"] == "succeeded"
+    assert summary["grid"] == "explicit_knots" and summary["mode"] == "turbo_custom_user_declared"
+    drifted = [*values[:-2], values[-2] + 1e-6, values[-1]]
+    with pytest.raises(ScheduleContractError, match="diverges"):
+        harness.verify_minimax_h3_custom_host_history(
+            _declared_history(harness, case, sigmas=drifted, info=info),
+            prompt_id="prompt-1",
+            case=case,
+        )
+
+
+def test_minimax_h3_custom_rejection_history_requires_exact_reason() -> None:
+    harness = _harness()
+    case = next(
+        item
+        for item in harness.build_minimax_h3_custom_host_cases("0.47.0")
+        if item.reason == "SHIFT_MISMATCH"
+    )
+
+    def history(message: str) -> dict[str, object]:
+        return {
+            "prompt-1": {
+                "prompt": [0, "prompt-1", harness.build_minimax_h3_custom_host_prompt(case)],
+                "status": {
+                    "completed": False,
+                    "status_str": "error",
+                    "messages": [
+                        [
+                            "execution_error",
+                            {
+                                "node_id": "2",
+                                "node_type": "Sigmax.MiniMaxH3SigmaScheduler",
+                                "exception_message": message,
+                            },
+                        ]
+                    ],
+                },
+            }
+        }
+
+    summary = harness.verify_minimax_h3_custom_host_history(
+        history("SHIFT_MISMATCH: expected 6"), prompt_id="prompt-1", case=case
+    )
+    # The host lane feeds this summary to the receipt validator; R1 failed on its format.
+    harness.build_verified_host_repeat_transition(
+        lane="H2_MINIMAX_H3_CUSTOM_TURBO_REJECTION_M4_25",
+        first_summary=summary,
+        repeat_summary=summary,
+    )
+    assert summary == {
+        "case_id": "reject-native-shift-mismatch",
+        "production_reason": "SHIFT_MISMATCH",
+        "reason_code": "minimax_h3.shift_mismatch",
+        "status": "rejected",
+    }
+    with pytest.raises(ScheduleContractError, match="wrong reason"):
+        harness.verify_minimax_h3_custom_host_history(
+            history("MODEL_REQUIRED: none"), prompt_id="prompt-1", case=case
+        )
+
+
+def test_minimax_h3_custom_cli_is_an_exclusive_lane() -> None:
+    harness = _harness()
+    args = harness._parser().parse_args(["--minimax-h3-custom-only"])
+    assert args.minimax_h3_custom_only is True
+    with pytest.raises(SystemExit):
+        harness.main(
+            [
+                "--minimax-h3-custom-only",
+                "--minimax-h3-pdd-image-only",
+                "--comfyui-root",
+                ".",
+                "--host-python",
+                "python",
+            ]
+        )
 
 
 def test_h3_partial_schedule_prompt_targets_explicit_runtime_rejection() -> None:

@@ -73,6 +73,7 @@ _WAN_UI_KEY = "sigmax_wan_schedule"
 _LTX_UI_KEY = "sigmax_ltx_schedule"
 _MINIMAX_H3_H2_UI_KEY = "sigmax_minimax_h3_h2"
 _MINIMAX_H3_NATIVE_H2_UI_KEY = "sigmax_minimax_h3_native_h2"
+_MINIMAX_H3_DECLARED_UI_KEY = "sigmax_minimax_h3_declared_h2"
 _MINIMAX_H3_NATIVE_SCHEDULERS = (
     "simple",
     "sgm_uniform",
@@ -1313,6 +1314,53 @@ class MiniMaxH3NativeScheduleProbe:
         }
 
 
+class MiniMaxH3DeclaredScheduleProbe:
+    """Return the raw float32 output and metadata of one M4-25 custom or preset schedule."""
+
+    CATEGORY = "SigmaxTest"
+    DESCRIPTION = "Test-only MiniMax H3 custom/preset schedule H2 probe."
+    FUNCTION = "execute"
+    OUTPUT_NODE = True
+    RETURN_TYPES: tuple[()] = ()
+    RETURN_NAMES: tuple[()] = ()
+
+    @classmethod
+    def INPUT_TYPES(cls) -> dict[str, dict[str, tuple[object, ...]]]:
+        return {
+            "required": {
+                "sigmas": ("SIGMAS",),
+                "schedule_info": ("STRING", {"default": "", "multiline": True}),
+            }
+        }
+
+    def execute(self, sigmas: object, schedule_info: object) -> dict[str, object]:
+        if not isinstance(sigmas, torch.Tensor) or sigmas.device.type != "cpu":
+            raise ValueError("MiniMax H3 declared sigmas must be a CPU tensor")
+        if sigmas.dtype != torch.float32 or sigmas.ndim != 1 or not 2 <= len(sigmas) <= 1001:
+            raise ValueError("MiniMax H3 declared sigmas must be one bounded float32 vector")
+        if not isinstance(schedule_info, str) or len(schedule_info) > 50_000:
+            raise ValueError("MiniMax H3 declared schedule information must be bounded text")
+        # The harness owns every numerical and metadata comparison; this probe only reports.
+        trace = {
+            "dtype": str(sigmas.dtype),
+            "schedule_info": schedule_info,
+            "sigmas": _vector(sigmas),
+        }
+        return {
+            "ui": {
+                _MINIMAX_H3_DECLARED_UI_KEY: [
+                    json.dumps(
+                        trace,
+                        allow_nan=False,
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                        sort_keys=True,
+                    )
+                ]
+            }
+        }
+
+
 class MiniMaxH3NativeUnexpectedSuccessProbe:
     """Make a negative graph executable while rejecting any unexpected upstream success."""
 
@@ -2390,6 +2438,7 @@ NODE_CLASS_MAPPINGS = {
     "SigmaxTest.MiniMaxH3PDDImageModelSource": MiniMaxH3PDDImageModelSource,
     "SigmaxTest.MiniMaxH3PDDImageScheduleProbe": MiniMaxH3PDDImageScheduleProbe,
     "SigmaxTest.MiniMaxH3NativeScheduleProbe": MiniMaxH3NativeScheduleProbe,
+    "SigmaxTest.MiniMaxH3DeclaredScheduleProbe": MiniMaxH3DeclaredScheduleProbe,
     "SigmaxTest.MiniMaxH3NativeUnexpectedSuccessProbe": MiniMaxH3NativeUnexpectedSuccessProbe,
     "SigmaxTest.CheckpointEvidenceProbe": CheckpointEvidenceProbe,
     "SigmaxTest.Krea2LoraExperimentalProbe": Krea2LoraExperimentalProbe,
@@ -2419,6 +2468,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "SigmaxTest.MiniMaxH3PDDImageModelSource": "Sigmax Test - MiniMax H3 PDD Image Model Source",
     "SigmaxTest.MiniMaxH3PDDImageScheduleProbe": "Sigmax Test - MiniMax H3 PDD Image Schedule Probe",
     "SigmaxTest.MiniMaxH3NativeScheduleProbe": "Sigmax Test — MiniMax H3 Native Schedule Probe",
+    "SigmaxTest.MiniMaxH3DeclaredScheduleProbe": (
+        "Sigmax Test — MiniMax H3 Declared Schedule Probe"
+    ),
     "SigmaxTest.MiniMaxH3NativeUnexpectedSuccessProbe": (
         "Sigmax Test — MiniMax H3 Native Unexpected Success Probe"
     ),

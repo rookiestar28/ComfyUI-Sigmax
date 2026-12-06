@@ -10,6 +10,7 @@ import pytest
 from comfyui_sigmax.core import ScheduleContractError
 from comfyui_sigmax.nodes.minimax_h3_sigma_scheduler import (
     MINIMAX_H3_TURBO_RECIPE_CHOICES,
+    MINIMAX_H3_TURBO_SELECTOR_CHOICES,
     MiniMaxH3SigmaNodeResult,
     MiniMaxH3SigmaScheduler,
     bind_minimax_h3_sigma_output_info,
@@ -59,8 +60,20 @@ def test_turbo_selector_is_explicit_and_base_remains_default() -> None:
     inputs = MiniMaxH3SigmaScheduler.INPUT_TYPES()
     assert tuple(inputs["required"]) == ("variant", "steps", "start_step", "end_step")
     optional = inputs["optional"]
-    assert tuple(optional) == ("turbo", "recipe_id", "scheduler", "model")
-    assert optional["turbo"][0] == MINIMAX_H3_TURBO_RECIPE_CHOICES
+    # M4-25 appends two custom-only widgets after every legacy input.
+    assert tuple(optional) == (
+        "turbo",
+        "recipe_id",
+        "scheduler",
+        "model",
+        "custom_video_shift",
+        "custom_sigma_knots",
+    )
+    assert optional["turbo"][0] == MINIMAX_H3_TURBO_SELECTOR_CHOICES
+    assert (
+        MINIMAX_H3_TURBO_SELECTOR_CHOICES[: len(MINIMAX_H3_TURBO_RECIPE_CHOICES)]
+        == MINIMAX_H3_TURBO_RECIPE_CHOICES
+    )
     assert optional["recipe_id"][0] == MINIMAX_H3_TURBO_RECIPE_CHOICES
     turbo_options = cast(dict[str, object], optional["turbo"][1])
     legacy_options = cast(dict[str, object], optional["recipe_id"][1])
